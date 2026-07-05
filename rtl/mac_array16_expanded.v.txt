@@ -1,0 +1,2075 @@
+// ELABORATED 16x16 MAC array — 256 explicit cell instantiations
+// DATA_W=16 ACC_W=32
+// a_flat  = 256 bits  (16 x 16b scalars)
+// b_flat  = 256 bits  (16 x 16b scalars)
+// acc_flat = 8192 bits (256 x 32b accumulators)
+// total wire bits: 8704
+
+module mac_array16_expanded (
+    input  wire clk, rst_n, clear, en,
+    input  wire [255:0] a_flat,
+    input  wire [255:0] b_flat,
+    output wire [8191:0] acc_flat
+);
+
+    // row=0 col=0  ← A[0][k] × B[k][0]  → C[0][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [31:0])   // C[0][0]
+    );
+
+    // row=0 col=1  ← A[0][k] × B[k][1]  → C[0][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [63:32])   // C[0][1]
+    );
+
+    // row=0 col=2  ← A[0][k] × B[k][2]  → C[0][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [95:64])   // C[0][2]
+    );
+
+    // row=0 col=3  ← A[0][k] × B[k][3]  → C[0][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [127:96])   // C[0][3]
+    );
+
+    // row=0 col=4  ← A[0][k] × B[k][4]  → C[0][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [159:128])   // C[0][4]
+    );
+
+    // row=0 col=5  ← A[0][k] × B[k][5]  → C[0][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [191:160])   // C[0][5]
+    );
+
+    // row=0 col=6  ← A[0][k] × B[k][6]  → C[0][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [223:192])   // C[0][6]
+    );
+
+    // row=0 col=7  ← A[0][k] × B[k][7]  → C[0][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [255:224])   // C[0][7]
+    );
+
+    // row=0 col=8  ← A[0][k] × B[k][8]  → C[0][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [287:256])   // C[0][8]
+    );
+
+    // row=0 col=9  ← A[0][k] × B[k][9]  → C[0][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [319:288])   // C[0][9]
+    );
+
+    // row=0 col=10  ← A[0][k] × B[k][10]  → C[0][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [351:320])   // C[0][10]
+    );
+
+    // row=0 col=11  ← A[0][k] × B[k][11]  → C[0][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [383:352])   // C[0][11]
+    );
+
+    // row=0 col=12  ← A[0][k] × B[k][12]  → C[0][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [415:384])   // C[0][12]
+    );
+
+    // row=0 col=13  ← A[0][k] × B[k][13]  → C[0][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [447:416])   // C[0][13]
+    );
+
+    // row=0 col=14  ← A[0][k] × B[k][14]  → C[0][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [479:448])   // C[0][14]
+    );
+
+    // row=0 col=15  ← A[0][k] × B[k][15]  → C[0][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r0_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [15:0]),  // A row 0
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [511:480])   // C[0][15]
+    );
+
+    // row=1 col=0  ← A[1][k] × B[k][0]  → C[1][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [543:512])   // C[1][0]
+    );
+
+    // row=1 col=1  ← A[1][k] × B[k][1]  → C[1][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [575:544])   // C[1][1]
+    );
+
+    // row=1 col=2  ← A[1][k] × B[k][2]  → C[1][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [607:576])   // C[1][2]
+    );
+
+    // row=1 col=3  ← A[1][k] × B[k][3]  → C[1][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [639:608])   // C[1][3]
+    );
+
+    // row=1 col=4  ← A[1][k] × B[k][4]  → C[1][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [671:640])   // C[1][4]
+    );
+
+    // row=1 col=5  ← A[1][k] × B[k][5]  → C[1][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [703:672])   // C[1][5]
+    );
+
+    // row=1 col=6  ← A[1][k] × B[k][6]  → C[1][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [735:704])   // C[1][6]
+    );
+
+    // row=1 col=7  ← A[1][k] × B[k][7]  → C[1][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [767:736])   // C[1][7]
+    );
+
+    // row=1 col=8  ← A[1][k] × B[k][8]  → C[1][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [799:768])   // C[1][8]
+    );
+
+    // row=1 col=9  ← A[1][k] × B[k][9]  → C[1][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [831:800])   // C[1][9]
+    );
+
+    // row=1 col=10  ← A[1][k] × B[k][10]  → C[1][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [863:832])   // C[1][10]
+    );
+
+    // row=1 col=11  ← A[1][k] × B[k][11]  → C[1][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [895:864])   // C[1][11]
+    );
+
+    // row=1 col=12  ← A[1][k] × B[k][12]  → C[1][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [927:896])   // C[1][12]
+    );
+
+    // row=1 col=13  ← A[1][k] × B[k][13]  → C[1][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [959:928])   // C[1][13]
+    );
+
+    // row=1 col=14  ← A[1][k] × B[k][14]  → C[1][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [991:960])   // C[1][14]
+    );
+
+    // row=1 col=15  ← A[1][k] × B[k][15]  → C[1][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r1_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [31:16]),  // A row 1
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [1023:992])   // C[1][15]
+    );
+
+    // row=2 col=0  ← A[2][k] × B[k][0]  → C[2][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [1055:1024])   // C[2][0]
+    );
+
+    // row=2 col=1  ← A[2][k] × B[k][1]  → C[2][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [1087:1056])   // C[2][1]
+    );
+
+    // row=2 col=2  ← A[2][k] × B[k][2]  → C[2][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [1119:1088])   // C[2][2]
+    );
+
+    // row=2 col=3  ← A[2][k] × B[k][3]  → C[2][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [1151:1120])   // C[2][3]
+    );
+
+    // row=2 col=4  ← A[2][k] × B[k][4]  → C[2][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [1183:1152])   // C[2][4]
+    );
+
+    // row=2 col=5  ← A[2][k] × B[k][5]  → C[2][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [1215:1184])   // C[2][5]
+    );
+
+    // row=2 col=6  ← A[2][k] × B[k][6]  → C[2][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [1247:1216])   // C[2][6]
+    );
+
+    // row=2 col=7  ← A[2][k] × B[k][7]  → C[2][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [1279:1248])   // C[2][7]
+    );
+
+    // row=2 col=8  ← A[2][k] × B[k][8]  → C[2][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [1311:1280])   // C[2][8]
+    );
+
+    // row=2 col=9  ← A[2][k] × B[k][9]  → C[2][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [1343:1312])   // C[2][9]
+    );
+
+    // row=2 col=10  ← A[2][k] × B[k][10]  → C[2][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [1375:1344])   // C[2][10]
+    );
+
+    // row=2 col=11  ← A[2][k] × B[k][11]  → C[2][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [1407:1376])   // C[2][11]
+    );
+
+    // row=2 col=12  ← A[2][k] × B[k][12]  → C[2][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [1439:1408])   // C[2][12]
+    );
+
+    // row=2 col=13  ← A[2][k] × B[k][13]  → C[2][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [1471:1440])   // C[2][13]
+    );
+
+    // row=2 col=14  ← A[2][k] × B[k][14]  → C[2][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [1503:1472])   // C[2][14]
+    );
+
+    // row=2 col=15  ← A[2][k] × B[k][15]  → C[2][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r2_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [47:32]),  // A row 2
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [1535:1504])   // C[2][15]
+    );
+
+    // row=3 col=0  ← A[3][k] × B[k][0]  → C[3][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [1567:1536])   // C[3][0]
+    );
+
+    // row=3 col=1  ← A[3][k] × B[k][1]  → C[3][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [1599:1568])   // C[3][1]
+    );
+
+    // row=3 col=2  ← A[3][k] × B[k][2]  → C[3][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [1631:1600])   // C[3][2]
+    );
+
+    // row=3 col=3  ← A[3][k] × B[k][3]  → C[3][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [1663:1632])   // C[3][3]
+    );
+
+    // row=3 col=4  ← A[3][k] × B[k][4]  → C[3][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [1695:1664])   // C[3][4]
+    );
+
+    // row=3 col=5  ← A[3][k] × B[k][5]  → C[3][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [1727:1696])   // C[3][5]
+    );
+
+    // row=3 col=6  ← A[3][k] × B[k][6]  → C[3][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [1759:1728])   // C[3][6]
+    );
+
+    // row=3 col=7  ← A[3][k] × B[k][7]  → C[3][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [1791:1760])   // C[3][7]
+    );
+
+    // row=3 col=8  ← A[3][k] × B[k][8]  → C[3][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [1823:1792])   // C[3][8]
+    );
+
+    // row=3 col=9  ← A[3][k] × B[k][9]  → C[3][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [1855:1824])   // C[3][9]
+    );
+
+    // row=3 col=10  ← A[3][k] × B[k][10]  → C[3][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [1887:1856])   // C[3][10]
+    );
+
+    // row=3 col=11  ← A[3][k] × B[k][11]  → C[3][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [1919:1888])   // C[3][11]
+    );
+
+    // row=3 col=12  ← A[3][k] × B[k][12]  → C[3][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [1951:1920])   // C[3][12]
+    );
+
+    // row=3 col=13  ← A[3][k] × B[k][13]  → C[3][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [1983:1952])   // C[3][13]
+    );
+
+    // row=3 col=14  ← A[3][k] × B[k][14]  → C[3][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [2015:1984])   // C[3][14]
+    );
+
+    // row=3 col=15  ← A[3][k] × B[k][15]  → C[3][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r3_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [63:48]),  // A row 3
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [2047:2016])   // C[3][15]
+    );
+
+    // row=4 col=0  ← A[4][k] × B[k][0]  → C[4][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [2079:2048])   // C[4][0]
+    );
+
+    // row=4 col=1  ← A[4][k] × B[k][1]  → C[4][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [2111:2080])   // C[4][1]
+    );
+
+    // row=4 col=2  ← A[4][k] × B[k][2]  → C[4][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [2143:2112])   // C[4][2]
+    );
+
+    // row=4 col=3  ← A[4][k] × B[k][3]  → C[4][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [2175:2144])   // C[4][3]
+    );
+
+    // row=4 col=4  ← A[4][k] × B[k][4]  → C[4][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [2207:2176])   // C[4][4]
+    );
+
+    // row=4 col=5  ← A[4][k] × B[k][5]  → C[4][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [2239:2208])   // C[4][5]
+    );
+
+    // row=4 col=6  ← A[4][k] × B[k][6]  → C[4][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [2271:2240])   // C[4][6]
+    );
+
+    // row=4 col=7  ← A[4][k] × B[k][7]  → C[4][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [2303:2272])   // C[4][7]
+    );
+
+    // row=4 col=8  ← A[4][k] × B[k][8]  → C[4][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [2335:2304])   // C[4][8]
+    );
+
+    // row=4 col=9  ← A[4][k] × B[k][9]  → C[4][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [2367:2336])   // C[4][9]
+    );
+
+    // row=4 col=10  ← A[4][k] × B[k][10]  → C[4][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [2399:2368])   // C[4][10]
+    );
+
+    // row=4 col=11  ← A[4][k] × B[k][11]  → C[4][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [2431:2400])   // C[4][11]
+    );
+
+    // row=4 col=12  ← A[4][k] × B[k][12]  → C[4][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [2463:2432])   // C[4][12]
+    );
+
+    // row=4 col=13  ← A[4][k] × B[k][13]  → C[4][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [2495:2464])   // C[4][13]
+    );
+
+    // row=4 col=14  ← A[4][k] × B[k][14]  → C[4][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [2527:2496])   // C[4][14]
+    );
+
+    // row=4 col=15  ← A[4][k] × B[k][15]  → C[4][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r4_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [79:64]),  // A row 4
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [2559:2528])   // C[4][15]
+    );
+
+    // row=5 col=0  ← A[5][k] × B[k][0]  → C[5][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [2591:2560])   // C[5][0]
+    );
+
+    // row=5 col=1  ← A[5][k] × B[k][1]  → C[5][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [2623:2592])   // C[5][1]
+    );
+
+    // row=5 col=2  ← A[5][k] × B[k][2]  → C[5][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [2655:2624])   // C[5][2]
+    );
+
+    // row=5 col=3  ← A[5][k] × B[k][3]  → C[5][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [2687:2656])   // C[5][3]
+    );
+
+    // row=5 col=4  ← A[5][k] × B[k][4]  → C[5][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [2719:2688])   // C[5][4]
+    );
+
+    // row=5 col=5  ← A[5][k] × B[k][5]  → C[5][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [2751:2720])   // C[5][5]
+    );
+
+    // row=5 col=6  ← A[5][k] × B[k][6]  → C[5][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [2783:2752])   // C[5][6]
+    );
+
+    // row=5 col=7  ← A[5][k] × B[k][7]  → C[5][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [2815:2784])   // C[5][7]
+    );
+
+    // row=5 col=8  ← A[5][k] × B[k][8]  → C[5][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [2847:2816])   // C[5][8]
+    );
+
+    // row=5 col=9  ← A[5][k] × B[k][9]  → C[5][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [2879:2848])   // C[5][9]
+    );
+
+    // row=5 col=10  ← A[5][k] × B[k][10]  → C[5][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [2911:2880])   // C[5][10]
+    );
+
+    // row=5 col=11  ← A[5][k] × B[k][11]  → C[5][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [2943:2912])   // C[5][11]
+    );
+
+    // row=5 col=12  ← A[5][k] × B[k][12]  → C[5][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [2975:2944])   // C[5][12]
+    );
+
+    // row=5 col=13  ← A[5][k] × B[k][13]  → C[5][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [3007:2976])   // C[5][13]
+    );
+
+    // row=5 col=14  ← A[5][k] × B[k][14]  → C[5][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [3039:3008])   // C[5][14]
+    );
+
+    // row=5 col=15  ← A[5][k] × B[k][15]  → C[5][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r5_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [95:80]),  // A row 5
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [3071:3040])   // C[5][15]
+    );
+
+    // row=6 col=0  ← A[6][k] × B[k][0]  → C[6][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [3103:3072])   // C[6][0]
+    );
+
+    // row=6 col=1  ← A[6][k] × B[k][1]  → C[6][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [3135:3104])   // C[6][1]
+    );
+
+    // row=6 col=2  ← A[6][k] × B[k][2]  → C[6][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [3167:3136])   // C[6][2]
+    );
+
+    // row=6 col=3  ← A[6][k] × B[k][3]  → C[6][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [3199:3168])   // C[6][3]
+    );
+
+    // row=6 col=4  ← A[6][k] × B[k][4]  → C[6][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [3231:3200])   // C[6][4]
+    );
+
+    // row=6 col=5  ← A[6][k] × B[k][5]  → C[6][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [3263:3232])   // C[6][5]
+    );
+
+    // row=6 col=6  ← A[6][k] × B[k][6]  → C[6][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [3295:3264])   // C[6][6]
+    );
+
+    // row=6 col=7  ← A[6][k] × B[k][7]  → C[6][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [3327:3296])   // C[6][7]
+    );
+
+    // row=6 col=8  ← A[6][k] × B[k][8]  → C[6][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [3359:3328])   // C[6][8]
+    );
+
+    // row=6 col=9  ← A[6][k] × B[k][9]  → C[6][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [3391:3360])   // C[6][9]
+    );
+
+    // row=6 col=10  ← A[6][k] × B[k][10]  → C[6][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [3423:3392])   // C[6][10]
+    );
+
+    // row=6 col=11  ← A[6][k] × B[k][11]  → C[6][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [3455:3424])   // C[6][11]
+    );
+
+    // row=6 col=12  ← A[6][k] × B[k][12]  → C[6][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [3487:3456])   // C[6][12]
+    );
+
+    // row=6 col=13  ← A[6][k] × B[k][13]  → C[6][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [3519:3488])   // C[6][13]
+    );
+
+    // row=6 col=14  ← A[6][k] × B[k][14]  → C[6][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [3551:3520])   // C[6][14]
+    );
+
+    // row=6 col=15  ← A[6][k] × B[k][15]  → C[6][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r6_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [111:96]),  // A row 6
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [3583:3552])   // C[6][15]
+    );
+
+    // row=7 col=0  ← A[7][k] × B[k][0]  → C[7][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [3615:3584])   // C[7][0]
+    );
+
+    // row=7 col=1  ← A[7][k] × B[k][1]  → C[7][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [3647:3616])   // C[7][1]
+    );
+
+    // row=7 col=2  ← A[7][k] × B[k][2]  → C[7][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [3679:3648])   // C[7][2]
+    );
+
+    // row=7 col=3  ← A[7][k] × B[k][3]  → C[7][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [3711:3680])   // C[7][3]
+    );
+
+    // row=7 col=4  ← A[7][k] × B[k][4]  → C[7][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [3743:3712])   // C[7][4]
+    );
+
+    // row=7 col=5  ← A[7][k] × B[k][5]  → C[7][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [3775:3744])   // C[7][5]
+    );
+
+    // row=7 col=6  ← A[7][k] × B[k][6]  → C[7][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [3807:3776])   // C[7][6]
+    );
+
+    // row=7 col=7  ← A[7][k] × B[k][7]  → C[7][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [3839:3808])   // C[7][7]
+    );
+
+    // row=7 col=8  ← A[7][k] × B[k][8]  → C[7][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [3871:3840])   // C[7][8]
+    );
+
+    // row=7 col=9  ← A[7][k] × B[k][9]  → C[7][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [3903:3872])   // C[7][9]
+    );
+
+    // row=7 col=10  ← A[7][k] × B[k][10]  → C[7][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [3935:3904])   // C[7][10]
+    );
+
+    // row=7 col=11  ← A[7][k] × B[k][11]  → C[7][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [3967:3936])   // C[7][11]
+    );
+
+    // row=7 col=12  ← A[7][k] × B[k][12]  → C[7][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [3999:3968])   // C[7][12]
+    );
+
+    // row=7 col=13  ← A[7][k] × B[k][13]  → C[7][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [4031:4000])   // C[7][13]
+    );
+
+    // row=7 col=14  ← A[7][k] × B[k][14]  → C[7][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [4063:4032])   // C[7][14]
+    );
+
+    // row=7 col=15  ← A[7][k] × B[k][15]  → C[7][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r7_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [127:112]),  // A row 7
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [4095:4064])   // C[7][15]
+    );
+
+    // row=8 col=0  ← A[8][k] × B[k][0]  → C[8][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [4127:4096])   // C[8][0]
+    );
+
+    // row=8 col=1  ← A[8][k] × B[k][1]  → C[8][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [4159:4128])   // C[8][1]
+    );
+
+    // row=8 col=2  ← A[8][k] × B[k][2]  → C[8][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [4191:4160])   // C[8][2]
+    );
+
+    // row=8 col=3  ← A[8][k] × B[k][3]  → C[8][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [4223:4192])   // C[8][3]
+    );
+
+    // row=8 col=4  ← A[8][k] × B[k][4]  → C[8][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [4255:4224])   // C[8][4]
+    );
+
+    // row=8 col=5  ← A[8][k] × B[k][5]  → C[8][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [4287:4256])   // C[8][5]
+    );
+
+    // row=8 col=6  ← A[8][k] × B[k][6]  → C[8][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [4319:4288])   // C[8][6]
+    );
+
+    // row=8 col=7  ← A[8][k] × B[k][7]  → C[8][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [4351:4320])   // C[8][7]
+    );
+
+    // row=8 col=8  ← A[8][k] × B[k][8]  → C[8][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [4383:4352])   // C[8][8]
+    );
+
+    // row=8 col=9  ← A[8][k] × B[k][9]  → C[8][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [4415:4384])   // C[8][9]
+    );
+
+    // row=8 col=10  ← A[8][k] × B[k][10]  → C[8][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [4447:4416])   // C[8][10]
+    );
+
+    // row=8 col=11  ← A[8][k] × B[k][11]  → C[8][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [4479:4448])   // C[8][11]
+    );
+
+    // row=8 col=12  ← A[8][k] × B[k][12]  → C[8][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [4511:4480])   // C[8][12]
+    );
+
+    // row=8 col=13  ← A[8][k] × B[k][13]  → C[8][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [4543:4512])   // C[8][13]
+    );
+
+    // row=8 col=14  ← A[8][k] × B[k][14]  → C[8][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [4575:4544])   // C[8][14]
+    );
+
+    // row=8 col=15  ← A[8][k] × B[k][15]  → C[8][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r8_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [143:128]),  // A row 8
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [4607:4576])   // C[8][15]
+    );
+
+    // row=9 col=0  ← A[9][k] × B[k][0]  → C[9][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [4639:4608])   // C[9][0]
+    );
+
+    // row=9 col=1  ← A[9][k] × B[k][1]  → C[9][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [4671:4640])   // C[9][1]
+    );
+
+    // row=9 col=2  ← A[9][k] × B[k][2]  → C[9][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [4703:4672])   // C[9][2]
+    );
+
+    // row=9 col=3  ← A[9][k] × B[k][3]  → C[9][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [4735:4704])   // C[9][3]
+    );
+
+    // row=9 col=4  ← A[9][k] × B[k][4]  → C[9][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [4767:4736])   // C[9][4]
+    );
+
+    // row=9 col=5  ← A[9][k] × B[k][5]  → C[9][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [4799:4768])   // C[9][5]
+    );
+
+    // row=9 col=6  ← A[9][k] × B[k][6]  → C[9][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [4831:4800])   // C[9][6]
+    );
+
+    // row=9 col=7  ← A[9][k] × B[k][7]  → C[9][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [4863:4832])   // C[9][7]
+    );
+
+    // row=9 col=8  ← A[9][k] × B[k][8]  → C[9][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [4895:4864])   // C[9][8]
+    );
+
+    // row=9 col=9  ← A[9][k] × B[k][9]  → C[9][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [4927:4896])   // C[9][9]
+    );
+
+    // row=9 col=10  ← A[9][k] × B[k][10]  → C[9][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [4959:4928])   // C[9][10]
+    );
+
+    // row=9 col=11  ← A[9][k] × B[k][11]  → C[9][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [4991:4960])   // C[9][11]
+    );
+
+    // row=9 col=12  ← A[9][k] × B[k][12]  → C[9][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [5023:4992])   // C[9][12]
+    );
+
+    // row=9 col=13  ← A[9][k] × B[k][13]  → C[9][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [5055:5024])   // C[9][13]
+    );
+
+    // row=9 col=14  ← A[9][k] × B[k][14]  → C[9][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [5087:5056])   // C[9][14]
+    );
+
+    // row=9 col=15  ← A[9][k] × B[k][15]  → C[9][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r9_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [159:144]),  // A row 9
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [5119:5088])   // C[9][15]
+    );
+
+    // row=10 col=0  ← A[10][k] × B[k][0]  → C[10][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [5151:5120])   // C[10][0]
+    );
+
+    // row=10 col=1  ← A[10][k] × B[k][1]  → C[10][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [5183:5152])   // C[10][1]
+    );
+
+    // row=10 col=2  ← A[10][k] × B[k][2]  → C[10][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [5215:5184])   // C[10][2]
+    );
+
+    // row=10 col=3  ← A[10][k] × B[k][3]  → C[10][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [5247:5216])   // C[10][3]
+    );
+
+    // row=10 col=4  ← A[10][k] × B[k][4]  → C[10][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [5279:5248])   // C[10][4]
+    );
+
+    // row=10 col=5  ← A[10][k] × B[k][5]  → C[10][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [5311:5280])   // C[10][5]
+    );
+
+    // row=10 col=6  ← A[10][k] × B[k][6]  → C[10][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [5343:5312])   // C[10][6]
+    );
+
+    // row=10 col=7  ← A[10][k] × B[k][7]  → C[10][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [5375:5344])   // C[10][7]
+    );
+
+    // row=10 col=8  ← A[10][k] × B[k][8]  → C[10][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [5407:5376])   // C[10][8]
+    );
+
+    // row=10 col=9  ← A[10][k] × B[k][9]  → C[10][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [5439:5408])   // C[10][9]
+    );
+
+    // row=10 col=10  ← A[10][k] × B[k][10]  → C[10][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [5471:5440])   // C[10][10]
+    );
+
+    // row=10 col=11  ← A[10][k] × B[k][11]  → C[10][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [5503:5472])   // C[10][11]
+    );
+
+    // row=10 col=12  ← A[10][k] × B[k][12]  → C[10][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [5535:5504])   // C[10][12]
+    );
+
+    // row=10 col=13  ← A[10][k] × B[k][13]  → C[10][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [5567:5536])   // C[10][13]
+    );
+
+    // row=10 col=14  ← A[10][k] × B[k][14]  → C[10][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [5599:5568])   // C[10][14]
+    );
+
+    // row=10 col=15  ← A[10][k] × B[k][15]  → C[10][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r10_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [175:160]),  // A row 10
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [5631:5600])   // C[10][15]
+    );
+
+    // row=11 col=0  ← A[11][k] × B[k][0]  → C[11][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [5663:5632])   // C[11][0]
+    );
+
+    // row=11 col=1  ← A[11][k] × B[k][1]  → C[11][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [5695:5664])   // C[11][1]
+    );
+
+    // row=11 col=2  ← A[11][k] × B[k][2]  → C[11][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [5727:5696])   // C[11][2]
+    );
+
+    // row=11 col=3  ← A[11][k] × B[k][3]  → C[11][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [5759:5728])   // C[11][3]
+    );
+
+    // row=11 col=4  ← A[11][k] × B[k][4]  → C[11][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [5791:5760])   // C[11][4]
+    );
+
+    // row=11 col=5  ← A[11][k] × B[k][5]  → C[11][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [5823:5792])   // C[11][5]
+    );
+
+    // row=11 col=6  ← A[11][k] × B[k][6]  → C[11][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [5855:5824])   // C[11][6]
+    );
+
+    // row=11 col=7  ← A[11][k] × B[k][7]  → C[11][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [5887:5856])   // C[11][7]
+    );
+
+    // row=11 col=8  ← A[11][k] × B[k][8]  → C[11][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [5919:5888])   // C[11][8]
+    );
+
+    // row=11 col=9  ← A[11][k] × B[k][9]  → C[11][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [5951:5920])   // C[11][9]
+    );
+
+    // row=11 col=10  ← A[11][k] × B[k][10]  → C[11][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [5983:5952])   // C[11][10]
+    );
+
+    // row=11 col=11  ← A[11][k] × B[k][11]  → C[11][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [6015:5984])   // C[11][11]
+    );
+
+    // row=11 col=12  ← A[11][k] × B[k][12]  → C[11][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [6047:6016])   // C[11][12]
+    );
+
+    // row=11 col=13  ← A[11][k] × B[k][13]  → C[11][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [6079:6048])   // C[11][13]
+    );
+
+    // row=11 col=14  ← A[11][k] × B[k][14]  → C[11][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [6111:6080])   // C[11][14]
+    );
+
+    // row=11 col=15  ← A[11][k] × B[k][15]  → C[11][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r11_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [191:176]),  // A row 11
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [6143:6112])   // C[11][15]
+    );
+
+    // row=12 col=0  ← A[12][k] × B[k][0]  → C[12][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [6175:6144])   // C[12][0]
+    );
+
+    // row=12 col=1  ← A[12][k] × B[k][1]  → C[12][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [6207:6176])   // C[12][1]
+    );
+
+    // row=12 col=2  ← A[12][k] × B[k][2]  → C[12][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [6239:6208])   // C[12][2]
+    );
+
+    // row=12 col=3  ← A[12][k] × B[k][3]  → C[12][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [6271:6240])   // C[12][3]
+    );
+
+    // row=12 col=4  ← A[12][k] × B[k][4]  → C[12][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [6303:6272])   // C[12][4]
+    );
+
+    // row=12 col=5  ← A[12][k] × B[k][5]  → C[12][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [6335:6304])   // C[12][5]
+    );
+
+    // row=12 col=6  ← A[12][k] × B[k][6]  → C[12][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [6367:6336])   // C[12][6]
+    );
+
+    // row=12 col=7  ← A[12][k] × B[k][7]  → C[12][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [6399:6368])   // C[12][7]
+    );
+
+    // row=12 col=8  ← A[12][k] × B[k][8]  → C[12][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [6431:6400])   // C[12][8]
+    );
+
+    // row=12 col=9  ← A[12][k] × B[k][9]  → C[12][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [6463:6432])   // C[12][9]
+    );
+
+    // row=12 col=10  ← A[12][k] × B[k][10]  → C[12][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [6495:6464])   // C[12][10]
+    );
+
+    // row=12 col=11  ← A[12][k] × B[k][11]  → C[12][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [6527:6496])   // C[12][11]
+    );
+
+    // row=12 col=12  ← A[12][k] × B[k][12]  → C[12][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [6559:6528])   // C[12][12]
+    );
+
+    // row=12 col=13  ← A[12][k] × B[k][13]  → C[12][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [6591:6560])   // C[12][13]
+    );
+
+    // row=12 col=14  ← A[12][k] × B[k][14]  → C[12][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [6623:6592])   // C[12][14]
+    );
+
+    // row=12 col=15  ← A[12][k] × B[k][15]  → C[12][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r12_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [207:192]),  // A row 12
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [6655:6624])   // C[12][15]
+    );
+
+    // row=13 col=0  ← A[13][k] × B[k][0]  → C[13][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [6687:6656])   // C[13][0]
+    );
+
+    // row=13 col=1  ← A[13][k] × B[k][1]  → C[13][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [6719:6688])   // C[13][1]
+    );
+
+    // row=13 col=2  ← A[13][k] × B[k][2]  → C[13][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [6751:6720])   // C[13][2]
+    );
+
+    // row=13 col=3  ← A[13][k] × B[k][3]  → C[13][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [6783:6752])   // C[13][3]
+    );
+
+    // row=13 col=4  ← A[13][k] × B[k][4]  → C[13][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [6815:6784])   // C[13][4]
+    );
+
+    // row=13 col=5  ← A[13][k] × B[k][5]  → C[13][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [6847:6816])   // C[13][5]
+    );
+
+    // row=13 col=6  ← A[13][k] × B[k][6]  → C[13][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [6879:6848])   // C[13][6]
+    );
+
+    // row=13 col=7  ← A[13][k] × B[k][7]  → C[13][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [6911:6880])   // C[13][7]
+    );
+
+    // row=13 col=8  ← A[13][k] × B[k][8]  → C[13][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [6943:6912])   // C[13][8]
+    );
+
+    // row=13 col=9  ← A[13][k] × B[k][9]  → C[13][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [6975:6944])   // C[13][9]
+    );
+
+    // row=13 col=10  ← A[13][k] × B[k][10]  → C[13][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [7007:6976])   // C[13][10]
+    );
+
+    // row=13 col=11  ← A[13][k] × B[k][11]  → C[13][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [7039:7008])   // C[13][11]
+    );
+
+    // row=13 col=12  ← A[13][k] × B[k][12]  → C[13][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [7071:7040])   // C[13][12]
+    );
+
+    // row=13 col=13  ← A[13][k] × B[k][13]  → C[13][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [7103:7072])   // C[13][13]
+    );
+
+    // row=13 col=14  ← A[13][k] × B[k][14]  → C[13][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [7135:7104])   // C[13][14]
+    );
+
+    // row=13 col=15  ← A[13][k] × B[k][15]  → C[13][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r13_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [223:208]),  // A row 13
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [7167:7136])   // C[13][15]
+    );
+
+    // row=14 col=0  ← A[14][k] × B[k][0]  → C[14][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [7199:7168])   // C[14][0]
+    );
+
+    // row=14 col=1  ← A[14][k] × B[k][1]  → C[14][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [7231:7200])   // C[14][1]
+    );
+
+    // row=14 col=2  ← A[14][k] × B[k][2]  → C[14][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [7263:7232])   // C[14][2]
+    );
+
+    // row=14 col=3  ← A[14][k] × B[k][3]  → C[14][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [7295:7264])   // C[14][3]
+    );
+
+    // row=14 col=4  ← A[14][k] × B[k][4]  → C[14][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [7327:7296])   // C[14][4]
+    );
+
+    // row=14 col=5  ← A[14][k] × B[k][5]  → C[14][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [7359:7328])   // C[14][5]
+    );
+
+    // row=14 col=6  ← A[14][k] × B[k][6]  → C[14][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [7391:7360])   // C[14][6]
+    );
+
+    // row=14 col=7  ← A[14][k] × B[k][7]  → C[14][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [7423:7392])   // C[14][7]
+    );
+
+    // row=14 col=8  ← A[14][k] × B[k][8]  → C[14][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [7455:7424])   // C[14][8]
+    );
+
+    // row=14 col=9  ← A[14][k] × B[k][9]  → C[14][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [7487:7456])   // C[14][9]
+    );
+
+    // row=14 col=10  ← A[14][k] × B[k][10]  → C[14][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [7519:7488])   // C[14][10]
+    );
+
+    // row=14 col=11  ← A[14][k] × B[k][11]  → C[14][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [7551:7520])   // C[14][11]
+    );
+
+    // row=14 col=12  ← A[14][k] × B[k][12]  → C[14][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [7583:7552])   // C[14][12]
+    );
+
+    // row=14 col=13  ← A[14][k] × B[k][13]  → C[14][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [7615:7584])   // C[14][13]
+    );
+
+    // row=14 col=14  ← A[14][k] × B[k][14]  → C[14][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [7647:7616])   // C[14][14]
+    );
+
+    // row=14 col=15  ← A[14][k] × B[k][15]  → C[14][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r14_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [239:224]),  // A row 14
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [7679:7648])   // C[14][15]
+    );
+
+    // row=15 col=0  ← A[15][k] × B[k][0]  → C[15][0]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c0 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [15:0]),  // B col 0
+        .acc  (acc_flat [7711:7680])   // C[15][0]
+    );
+
+    // row=15 col=1  ← A[15][k] × B[k][1]  → C[15][1]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c1 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [31:16]),  // B col 1
+        .acc  (acc_flat [7743:7712])   // C[15][1]
+    );
+
+    // row=15 col=2  ← A[15][k] × B[k][2]  → C[15][2]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c2 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [47:32]),  // B col 2
+        .acc  (acc_flat [7775:7744])   // C[15][2]
+    );
+
+    // row=15 col=3  ← A[15][k] × B[k][3]  → C[15][3]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c3 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [63:48]),  // B col 3
+        .acc  (acc_flat [7807:7776])   // C[15][3]
+    );
+
+    // row=15 col=4  ← A[15][k] × B[k][4]  → C[15][4]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c4 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [79:64]),  // B col 4
+        .acc  (acc_flat [7839:7808])   // C[15][4]
+    );
+
+    // row=15 col=5  ← A[15][k] × B[k][5]  → C[15][5]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c5 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [95:80]),  // B col 5
+        .acc  (acc_flat [7871:7840])   // C[15][5]
+    );
+
+    // row=15 col=6  ← A[15][k] × B[k][6]  → C[15][6]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c6 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [111:96]),  // B col 6
+        .acc  (acc_flat [7903:7872])   // C[15][6]
+    );
+
+    // row=15 col=7  ← A[15][k] × B[k][7]  → C[15][7]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c7 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [127:112]),  // B col 7
+        .acc  (acc_flat [7935:7904])   // C[15][7]
+    );
+
+    // row=15 col=8  ← A[15][k] × B[k][8]  → C[15][8]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c8 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [143:128]),  // B col 8
+        .acc  (acc_flat [7967:7936])   // C[15][8]
+    );
+
+    // row=15 col=9  ← A[15][k] × B[k][9]  → C[15][9]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c9 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [159:144]),  // B col 9
+        .acc  (acc_flat [7999:7968])   // C[15][9]
+    );
+
+    // row=15 col=10  ← A[15][k] × B[k][10]  → C[15][10]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c10 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [175:160]),  // B col 10
+        .acc  (acc_flat [8031:8000])   // C[15][10]
+    );
+
+    // row=15 col=11  ← A[15][k] × B[k][11]  → C[15][11]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c11 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [191:176]),  // B col 11
+        .acc  (acc_flat [8063:8032])   // C[15][11]
+    );
+
+    // row=15 col=12  ← A[15][k] × B[k][12]  → C[15][12]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c12 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [207:192]),  // B col 12
+        .acc  (acc_flat [8095:8064])   // C[15][12]
+    );
+
+    // row=15 col=13  ← A[15][k] × B[k][13]  → C[15][13]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c13 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [223:208]),  // B col 13
+        .acc  (acc_flat [8127:8096])   // C[15][13]
+    );
+
+    // row=15 col=14  ← A[15][k] × B[k][14]  → C[15][14]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c14 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [239:224]),  // B col 14
+        .acc  (acc_flat [8159:8128])   // C[15][14]
+    );
+
+    // row=15 col=15  ← A[15][k] × B[k][15]  → C[15][15]
+    mac_cell #(.DATA_W(16),.ACC_W(32)) u_r15_c15 (
+        .clk(clk), .rst_n(rst_n), .clear(clear), .en(en),
+        .a    (a_flat   [255:240]),  // A row 15
+        .b    (b_flat   [255:240]),  // B col 15
+        .acc  (acc_flat [8191:8160])   // C[15][15]
+    );
+
+endmodule
+
+// ── stats ────────────────────────────────────────────────
+// cells instantiated : 256
+// each cell contains : 1 Wallace-tree multiplier (16x16→32b)
+//                      1 carry-lookahead adder   (32b + 32b)
+//                      1 32b register (flip-flop array)
+// total multipliers  : 256
+// total adders       : 256
+// total flip-flops   : 8192  (256 × 32b)
+// input wires        : 512 bits
+// output wires       : 8192 bits  (1024 bytes)
+// FLOPs per cycle    : 512  (256 mul + 256 add)

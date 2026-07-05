@@ -1,0 +1,25 @@
+# compiled outputs
+*.vcd
+*_sim
+.sim/
+matmul_bench
+matmul_bench2
+matmul_bench3
+matmul_rvv
+matmul_checked
+tc_sim*
+trace_sim*
+mac_cell_sim
+mac16_sim
+scratch_sim
+fsm_sim
+
+# generated / expanded
+mac_array16_expanded.v
+
+# object files
+*.o
+*.a
+
+# local machine-specific Claude Code settings
+.claude/settings.local.json
