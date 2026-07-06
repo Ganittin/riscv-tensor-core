@@ -10,13 +10,15 @@ module tensor_core_tb;
     reg clk, rst_n, start;
     reg [ROWS*DATA_W-1:0] dma_a_row;
     reg [COLS*DATA_W-1:0] dma_b_row;
+    reg [31:0] dma_b_checksum;
     wire done;
+    wire [$clog2(K+1)-1:0] corrupt_count;
     wire [ROWS*COLS*ACC_W-1:0] result;
 
     tensor_core #(.ROWS(ROWS),.COLS(COLS),.K(K),.DATA_W(DATA_W),.ACC_W(ACC_W)) dut (
         .clk(clk), .rst_n(rst_n), .start(start),
-        .dma_a_row(dma_a_row), .dma_b_row(dma_b_row),
-        .done(done), .result(result)
+        .dma_a_row(dma_a_row), .dma_b_row(dma_b_row), .dma_b_checksum(dma_b_checksum),
+        .done(done), .corrupt_count(corrupt_count), .result(result)
     );
 
     initial clk = 0;
@@ -30,6 +32,22 @@ module tensor_core_tb;
     function [ACC_W-1:0] get_c;
         input integer ii, jj;
         get_c = result[(ii*COLS+jj)*ACC_W +: ACC_W];
+    endfunction
+
+    // matches rtl/fletcher32.v exactly — used to supply a correct
+    // dma_b_checksum for every clean B-strip in this regression test
+    function [31:0] fletcher32_of;
+        input [COLS*DATA_W-1:0] row_in;
+        integer m;
+        reg [31:0] s0f, s1f;
+        begin
+            s0f = 0; s1f = 0;
+            for (m = 0; m < COLS; m = m+1) begin
+                s0f = (s0f + row_in[m*DATA_W +: DATA_W]) % 65535;
+                s1f = (s1f + s0f) % 65535;
+            end
+            fletcher32_of = {s1f[15:0], s0f[15:0]};
+        end
     endfunction
 
     initial begin
@@ -70,6 +88,7 @@ module tensor_core_tb;
                 dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
             for (j = 0; j < COLS; j = j+1)
                 dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
+            dma_b_checksum = fletcher32_of(dma_b_row);
             @(posedge clk); #1;
         end
 
@@ -82,6 +101,11 @@ module tensor_core_tb;
                              i, j, get_c(i,j), C_ref[i][j]);
                     errors = errors + 1;
                 end
+
+        if (corrupt_count !== 0) begin
+            $display("FAIL corrupt_count=%0d expected=0 (all B-strips were clean)", corrupt_count);
+            errors = errors + 1;
+        end
 
         $display("────────────────────────────────────────");
         $display("tensor_core integration: FSM + scratchpad + mac_array16 + drain");

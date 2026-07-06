@@ -20,16 +20,26 @@
 // before that is simply not sampled — no queue, depth-2 only.
 // `load_ready` exposes that same condition so an external caller/testbench
 // knows exactly when it's safe (and most useful) to pulse `start` again.
+//
+// b_strip_ok (from a Fletcher-32 check upstream, see tensor_core.v) tells the
+// loader whether the B-strip on this LOAD cycle matched its checksum. A bad
+// strip is dropped — not written as valid, and never retried — and the
+// loader keeps sliding to the next k. corrupt_cnt tracks how many strips were
+// dropped per buffer; it's latched into shadow_corrupt_cnt alongside
+// shadow_buf when a load completes, then captured into the compute side's
+// corrupt_count output alongside rd_buf at the same `consume` handshake — so
+// corrupt_count is valid alongside result/done, same standing as either.
 
 module tensor_fsm #(parameter K=16)(
-    input  wire clk, rst_n, start,
+    input  wire clk, rst_n, start, b_strip_ok,
     output reg  clear, en,
     output reg  [$clog2(K)-1:0] k_step,
     output reg  we_a, we_b,
     output reg  [$clog2(K)-1:0] dma_k,
     output reg  drain, done,
     output wire wr_buf, rd_buf,
-    output wire load_ready
+    output wire load_ready,
+    output reg  [$clog2(K+1)-1:0] corrupt_count
 );
     localparam IDLE=3'd0, CLEAR=3'd1, PRIME=3'd2, COMPUTE=3'd3, DRAIN_ST=3'd4, DONE_ST=3'd5;
     localparam L_IDLE=1'd0, L_LOAD=1'd1;
@@ -40,6 +50,8 @@ module tensor_fsm #(parameter K=16)(
     reg        wr_buf_r;
     reg        shadow_valid;
     reg        shadow_buf;
+    reg  [$clog2(K+1)-1:0] corrupt_cnt [0:1];
+    reg  [$clog2(K+1)-1:0] shadow_corrupt_cnt;
 
     reg  [2:0] state, next;
     reg  [4:0] k_cnt;
@@ -56,7 +68,8 @@ module tensor_fsm #(parameter K=16)(
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             lstate <= L_IDLE; ld_cnt <= 0; wr_buf_r <= 0;
-            shadow_valid <= 0; shadow_buf <= 0;
+            shadow_valid <= 0; shadow_buf <= 0; shadow_corrupt_cnt <= 0;
+            corrupt_cnt[0] <= 0; corrupt_cnt[1] <= 0;
             we_a <= 0; we_b <= 0; dma_k <= 0;
         end else begin
             we_a <= 0; we_b <= 0;
@@ -65,6 +78,7 @@ module tensor_fsm #(parameter K=16)(
                     if (start && load_ready) begin
                         lstate <= L_LOAD;
                         ld_cnt <= 0;
+                        corrupt_cnt[wr_buf_r] <= 0;
                     end
                     if (consume) shadow_valid <= 0;
                 end
@@ -74,13 +88,18 @@ module tensor_fsm #(parameter K=16)(
                         we_a  <= 1;
                         we_b  <= 1;
                         dma_k <= ld_cnt[$clog2(K)-1:0];
+                        // bad B-strip: dropped, never retried — just count it
+                        // and keep sliding to the next k.
+                        if (!b_strip_ok)
+                            corrupt_cnt[wr_buf_r] <= corrupt_cnt[wr_buf_r] + 1;
                     end
                     ld_cnt <= ld_cnt + 1;
                     if (ld_cnt == K) begin
-                        lstate       <= L_IDLE;
-                        shadow_valid <= 1;
-                        shadow_buf   <= wr_buf_r;
-                        wr_buf_r     <= ~wr_buf_r;
+                        lstate             <= L_IDLE;
+                        shadow_valid       <= 1;
+                        shadow_buf         <= wr_buf_r;
+                        shadow_corrupt_cnt <= corrupt_cnt[wr_buf_r];
+                        wr_buf_r           <= ~wr_buf_r;
                     end
                     // consume can't fire mid-load: shadow_valid is already 1
                     // only once this load completes, and a new load can't
@@ -112,13 +131,16 @@ module tensor_fsm #(parameter K=16)(
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             clear<=0; en<=0; k_step<=0; drain<=0; done<=0;
-            k_cnt<=0; rd_buf_r<=0;
+            k_cnt<=0; rd_buf_r<=0; corrupt_count<=0;
         end else begin
             clear<=0; en<=0; drain<=0; done<=0;
             case (state)
                 IDLE: begin
                     k_cnt <= 0;
-                    if (consume) rd_buf_r <= shadow_buf;
+                    if (consume) begin
+                        rd_buf_r      <= shadow_buf;
+                        corrupt_count <= shadow_corrupt_cnt;
+                    end
                 end
 
                 CLEAR: begin
@@ -152,7 +174,10 @@ module tensor_fsm #(parameter K=16)(
 
                 DONE_ST: begin
                     done <= 1;
-                    if (consume) rd_buf_r <= shadow_buf;
+                    if (consume) begin
+                        rd_buf_r      <= shadow_buf;
+                        corrupt_count <= shadow_corrupt_cnt;
+                    end
                 end
 
                 default: ;

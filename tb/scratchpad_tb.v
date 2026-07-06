@@ -7,14 +7,16 @@ module scratchpad_tb;
     reg  [COLS*DATA_W-1:0] dma_b_row;
     wire [ROWS*DATA_W-1:0] a_flat;
     wire [COLS*DATA_W-1:0] b_flat;
+    wire valid_flat;
 
-    // single-buffer regression: pin both halves to bank 0
-    reg wr_buf = 0, rd_buf = 0;
+    // single-buffer regression: pin both halves to bank 0, checksum always ok
+    reg wr_buf = 0, rd_buf = 0, b_strip_ok = 1;
 
     scratchpad #(.ROWS(ROWS),.COLS(COLS),.K(K),.DATA_W(DATA_W)) dut (
         .clk(clk),.we_a(we_a),.we_b(we_b),.wr_buf(wr_buf),.rd_buf(rd_buf),
+        .b_strip_ok(b_strip_ok),
         .dma_k(dma_k),.dma_a_row(dma_a_row),.dma_b_row(dma_b_row),
-        .k_step(k_step),.a_flat(a_flat),.b_flat(b_flat)
+        .k_step(k_step),.a_flat(a_flat),.b_flat(b_flat),.valid_flat(valid_flat)
     );
 
     initial clk=0;
@@ -52,7 +54,10 @@ module scratchpad_tb;
                 if (get_b(i) !== k+10) begin
                     $display("FAIL b[k=%0d][%0d]=%0d exp=%0d",k,i,get_b(i),k+10);
                     errors=errors+1; end
-            $display("  k=%0d  a[0]=%0d b[0]=%0d  OK", k, get_a(0), get_b(0));
+            if (valid_flat !== 1'b1) begin
+                $display("FAIL valid_flat[k=%0d]=%b exp=1", k, valid_flat);
+                errors=errors+1; end
+            $display("  k=%0d  a[0]=%0d b[0]=%0d valid=%b  OK", k, get_a(0), get_b(0), valid_flat);
         end
 
         $display("\n────────────────────────────────────────");
