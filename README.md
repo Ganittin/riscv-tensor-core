@@ -7,7 +7,7 @@ RISC-V vector matmul → RTL tensor core, built from scratch, no shortcuts.
 ```
 RVV assembly (vfmacc.vf)
   → tiled GEMM (j-outer, accumulators never spill)
-    → Fletcher-32 checksummed B-strip validation (every strip, every time)
+    → Fletcher-32 checksummed A/B-strip validation (every strip, every time)
       → RTL MAC cell (acc <= acc + a\*b)
         → 16x16 MAC array (256 cells, generate/genvar, 512 FLOPs/cycle)
           → scratchpad SRAM (1KB, 512 bits/cycle, dual-port)
@@ -22,9 +22,9 @@ RVV assembly (vfmacc.vf)
 |`mac\_cell.v`|single MAC atom — registered accumulate, async reset, sync clear, en gate|
 |`mac\_array16.v`|16×16 array of mac\_cell — 256 parallel MACs, generate/genvar stencil|
 |`mac\_array16\_expanded.v`|fully elaborated version — 2075 lines, 8192 flip-flops, 256 multiplier trees|
-|`fletcher32.v`|combinational Fletcher-32 checksum over one B-strip — same algorithm as `sw/matmul\_checked.c`|
-|`scratchpad.v`|double-buffered dual-port SRAM — 2*K-deep banks (wr\_buf/rd\_buf select) + per-slot B-strip validity, DMA write port + registered MAC read port|
-|`fsm.v`|control FSM — independent loader (LOAD into shadow bank, drops corrupt B-strips) + compute (CLEAR→PRIME→COMPUTE→DRAIN→DONE) blocks, synced by a shadow\_valid/consume handshake|
+|`fletcher32.v`|combinational Fletcher-32 checksum over one strip (A or B) — same algorithm as `sw/matmul\_checked.c`, instantiated twice in `tensor\_core.v`|
+|`scratchpad.v`|double-buffered dual-port SRAM — 2*K-deep banks (wr\_buf/rd\_buf select) + per-slot A/B-strip validity, DMA write port + registered MAC read port|
+|`fsm.v`|control FSM — independent loader (LOAD into shadow bank, drops corrupt A/B-strips) + compute (CLEAR→PRIME→COMPUTE→DRAIN→DONE) blocks, synced by a shadow\_valid/consume handshake|
 |`tensor\_core.v`|top-level — FSM + scratchpad + mac\_array16 + fletcher32 + output register|
 
 ## Testbenches
@@ -33,12 +33,12 @@ RVV assembly (vfmacc.vf)
 |-|-|
 |`mac\_cell\_tb.v`|accumulation, tile clear, en hold, async reset|
 |`mac\_array16\_tb.v`|16×16 matmul, A*I=A, A*2I=2A, tile boundary|
-|`scratchpad\_tb.v`|DMA fill all K slices, MAC read each slice, bandwidth, B-strip validity readback|
+|`scratchpad\_tb.v`|DMA fill all K slices, MAC read each slice, bandwidth, A/B-strip validity readback|
 |`fsm\_tb.v`|full state sequence, cycle-accurate trace|
 |`fletcher32\_tb.v`|known row → known checksum, single-bit corruption changes it|
 |`tensor\_core\_tb.v`|integration: FSM + scratchpad + mac\_array16 + drain, driven through the real DMA interface end-to-end|
 |`tensor\_core\_double\_buffer\_tb.v`|two tiles back-to-back via `load\_ready`: correctness of both results, measured done-to-done latency proving tile B's LOAD overlapped tile A's compute, and a negative case confirming a premature 3rd `start` is dropped|
-|`tensor\_core\_checksum\_tb.v`|one tile with a single corrupted B-strip: result excludes exactly that k-term, `corrupt\_count==1`, no stall (identical latency to a clean tile), and a second clean tile right after resets to `corrupt\_count==0`|
+|`tensor\_core\_checksum\_tb.v`|four tiles back-to-back, each a different corruption pattern: B-only, A-only, A+B on the *same* k (dropped exactly once, not double), and clean — each verifies the excluded k-term, independent `corrupt\_count\_a`/`corrupt\_count\_b`, identical no-stall latency across all four, and a clean reset after three corrupted tiles in a row|
 
 ## RVV Software (C + RISC-V Vector Intrinsics)
 
@@ -84,21 +84,29 @@ a single tile's latency, plus a negative case proving a premature 3rd `start` is
 dropped rather than corrupting the shadow bank. Costs one extra handshake cycle
 per tile (27→28 cycles for a single isolated tile) — negligible next to hiding
 the ~17-cycle LOAD phase.
-* ~~**B-strip checksum validation**~~ — done: `fletcher32.v` checks every B-strip
-against a companion `dma_b_checksum` on every LOAD cycle (`tensor_core.v`). A
-mismatch is dropped — excluded from the accumulate via the scratchpad's
-per-slot `valid_flat` (`scratchpad.v`) — and the loader keeps sliding through
-the remaining k-steps; no stall, no retry, no whole-tile abort. `corrupt_count`
-surfaces how many strips were dropped, valid alongside `result`/`done` with
-equal standing — not a footnote to check only on suspicion, part of the tile's
-result contract. This is an intentional, different-by-design behavior from
-`sw/matmul_checked.c`'s abort-and-free-on-mismatch, not a compromise on it: the
-software path is zero-tolerance batch validation, the hardware path is graceful
-degradation with an honest accounting, so one corrupted strip never becomes the
-price of stalling the whole pipeline. Verified in `tensor_core_checksum_tb.v`:
-corrupted tile's result matches a reference with that k-term excluded,
-`corrupt_count==1`, identical cycle latency to a clean tile (no stall), and a
-clean tile immediately after resets to `corrupt_count==0`.
+* ~~**A/B-strip checksum validation**~~ — done: `fletcher32.v` checks every A-strip
+and every B-strip against companion `dma_a_checksum`/`dma_b_checksum` on every
+LOAD cycle (`tensor_core.v`). A mismatch on either operand is dropped —
+excluded from the accumulate via the scratchpad's per-slot
+`valid_flat_a`/`valid_flat_b` (`scratchpad.v`), ANDed together before gating the
+MAC array's enable — and the loader keeps sliding through the remaining
+k-steps; no stall, no retry, no whole-tile abort. `corrupt_count_a` and
+`corrupt_count_b` surface how many strips were dropped, tracked independently
+(not combined) so a persistently faulty DMA channel can be told apart from the
+other — a k with both operands bad increments both counters, since they're
+diagnostic per-path counts, not a partition of dropped k-terms. Both are valid
+alongside `result`/`done` with equal standing — not a footnote to check only on
+suspicion, part of the tile's result contract. This is an intentional,
+different-by-design behavior from `sw/matmul_checked.c`'s abort-and-free-on-
+mismatch, not a compromise on it: the software path is zero-tolerance batch
+validation, the hardware path is graceful degradation with an honest
+accounting, so one corrupted strip never becomes the price of stalling the
+whole pipeline. Verified in `tensor_core_checksum_tb.v` across four back-to-back
+tiles — B-only corrupted, A-only corrupted, both corrupted on the same k
+(dropped exactly once, `corrupt_count_a==1 && corrupt_count_b==1`, not
+double-dropped), and clean — each with a result matching a reference with the
+right k-term excluded, identical cycle latency across all four (no stall), and
+the counters resetting cleanly even after three corrupted tiles in a row.
 * **FP16 multiplier** — replace integer `a\*b` with IEEE 754 half-precision:
 exponent alignment, mantissa Wallace tree, normalize, round. Weeks of RTL.
 * **Scale to 16×16×16** — outer tile loop in FSM, multiple C tiles.
@@ -107,10 +115,10 @@ exponent alignment, mantissa Wallace tree, normalize, round. Weeks of RTL.
 
 * Never copy matrix data. Tiles are pointer windows into original allocations.
 * Validate every B strip on every access. No lazy caching of checksums.
-Implemented at both layers: `sw/matmul_checked.c` validates in software
+Implemented at both layers: `sw/matmul_checked.c` validates B in software
 (abort + free the whole result on any mismatch); `fletcher32.v`/`fsm.v` validate
-in the RTL layer (drop the corrupt strip, keep computing, report the count) —
-see "Known issues / next" above for why the two differ.
+*both* A and B in the RTL layer (drop the corrupt strip, keep computing, report
+per-operand counts) — see "Known issues / next" above for why the two differ.
 * Accumulators never spill to memory mid-computation.
 * Scratchpad bandwidth designed to exactly saturate MAC array input width.
 

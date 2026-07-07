@@ -2,19 +2,20 @@
 module fsm_tb;
     parameter K=16, DMA_LAT=8;
 
-    reg  clk, rst_n, start, b_strip_ok = 1;
+    reg  clk, rst_n, start, a_strip_ok = 1, b_strip_ok = 1;
     wire clear, en, drain, done, we_a, we_b;
     wire [$clog2(K)-1:0]      k_step, dma_k;
     wire wr_buf, rd_buf, load_ready;
-    wire [$clog2(K+1)-1:0]    corrupt_count;
+    wire [$clog2(K+1)-1:0]    corrupt_count_a, corrupt_count_b;
 
     tensor_fsm #(.K(K)) dut (
-        .clk(clk),.rst_n(rst_n),.start(start),.b_strip_ok(b_strip_ok),
+        .clk(clk),.rst_n(rst_n),.start(start),
+        .a_strip_ok(a_strip_ok),.b_strip_ok(b_strip_ok),
         .clear(clear),.en(en),.k_step(k_step),
         .we_a(we_a),.we_b(we_b),.dma_k(dma_k),
         .drain(drain),.done(done),
         .wr_buf(wr_buf),.rd_buf(rd_buf),.load_ready(load_ready),
-        .corrupt_count(corrupt_count)
+        .corrupt_count_a(corrupt_count_a),.corrupt_count_b(corrupt_count_b)
     );
 
     initial clk=0;

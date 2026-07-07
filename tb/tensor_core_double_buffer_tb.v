@@ -13,15 +13,17 @@ module tensor_core_double_buffer_tb;
     reg clk, rst_n, start;
     reg [ROWS*DATA_W-1:0] dma_a_row;
     reg [COLS*DATA_W-1:0] dma_b_row;
-    reg [31:0] dma_b_checksum;
+    reg [31:0] dma_a_checksum, dma_b_checksum;
     wire done, load_ready;
-    wire [$clog2(K+1)-1:0] corrupt_count;
+    wire [$clog2(K+1)-1:0] corrupt_count_a, corrupt_count_b;
     wire [ROWS*COLS*ACC_W-1:0] result;
 
     tensor_core #(.ROWS(ROWS),.COLS(COLS),.K(K),.DATA_W(DATA_W),.ACC_W(ACC_W)) dut (
         .clk(clk), .rst_n(rst_n), .start(start),
-        .dma_a_row(dma_a_row), .dma_b_row(dma_b_row), .dma_b_checksum(dma_b_checksum),
-        .done(done), .load_ready(load_ready), .corrupt_count(corrupt_count), .result(result)
+        .dma_a_row(dma_a_row), .dma_b_row(dma_b_row),
+        .dma_a_checksum(dma_a_checksum), .dma_b_checksum(dma_b_checksum),
+        .done(done), .load_ready(load_ready),
+        .corrupt_count_a(corrupt_count_a), .corrupt_count_b(corrupt_count_b), .result(result)
     );
 
     initial clk = 0;
@@ -39,7 +41,7 @@ module tensor_core_double_buffer_tb;
     integer i, j, k, errors;
     integer t_startA, t_doneA, t_doneB;
     reg [ACC_W-1:0] resultA_captured [0:15][0:15];
-    reg [$clog2(K+1)-1:0] corrupt_countA_captured;
+    reg [$clog2(K+1)-1:0] corrupt_countA_a_captured, corrupt_countA_b_captured;
 
     function [ACC_W-1:0] get_c;
         input integer ii, jj;
@@ -101,6 +103,7 @@ module tensor_core_double_buffer_tb;
                 dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
             for (j = 0; j < COLS; j = j+1)
                 dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
+            dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = fletcher32_of(dma_b_row);
             @(posedge clk); #1;
         end
@@ -117,6 +120,7 @@ module tensor_core_double_buffer_tb;
                 dma_a_row[i*DATA_W +: DATA_W] = A2[i][k];
             for (j = 0; j < COLS; j = j+1)
                 dma_b_row[j*DATA_W +: DATA_W] = B2[k][j];
+            dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = fletcher32_of(dma_b_row);
             @(posedge clk); #1;
         end
@@ -131,6 +135,7 @@ module tensor_core_double_buffer_tb;
             start = 1;
             for (i = 0; i < ROWS; i = i+1) dma_a_row[i*DATA_W +: DATA_W] = 16'hDEAD;
             for (j = 0; j < COLS; j = j+1) dma_b_row[j*DATA_W +: DATA_W] = 16'hBEEF;
+            dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = fletcher32_of(dma_b_row);
             @(posedge clk); #1; start = 0;
         end else begin
@@ -144,7 +149,8 @@ module tensor_core_double_buffer_tb;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
                 resultA_captured[i][j] = get_c(i,j);
-        corrupt_countA_captured = corrupt_count;
+        corrupt_countA_a_captured = corrupt_count_a;
+        corrupt_countA_b_captured = corrupt_count_b;
         @(posedge clk); #1;   // step past the 1-cycle done pulse
 
         // ── capture tile B's done/result ────────────────────────────────────
@@ -165,12 +171,20 @@ module tensor_core_double_buffer_tb;
                 end
             end
 
-        if (corrupt_countA_captured !== 0) begin
-            $display("FAIL tile A corrupt_count=%0d expected=0", corrupt_countA_captured);
+        if (corrupt_countA_a_captured !== 0) begin
+            $display("FAIL tile A corrupt_count_a=%0d expected=0", corrupt_countA_a_captured);
             errors = errors + 1;
         end
-        if (corrupt_count !== 0) begin
-            $display("FAIL tile B corrupt_count=%0d expected=0", corrupt_count);
+        if (corrupt_countA_b_captured !== 0) begin
+            $display("FAIL tile A corrupt_count_b=%0d expected=0", corrupt_countA_b_captured);
+            errors = errors + 1;
+        end
+        if (corrupt_count_a !== 0) begin
+            $display("FAIL tile B corrupt_count_a=%0d expected=0", corrupt_count_a);
+            errors = errors + 1;
+        end
+        if (corrupt_count_b !== 0) begin
+            $display("FAIL tile B corrupt_count_b=%0d expected=0", corrupt_count_b);
             errors = errors + 1;
         end
 

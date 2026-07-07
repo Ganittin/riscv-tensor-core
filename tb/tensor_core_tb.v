@@ -10,15 +10,17 @@ module tensor_core_tb;
     reg clk, rst_n, start;
     reg [ROWS*DATA_W-1:0] dma_a_row;
     reg [COLS*DATA_W-1:0] dma_b_row;
-    reg [31:0] dma_b_checksum;
+    reg [31:0] dma_a_checksum, dma_b_checksum;
     wire done;
-    wire [$clog2(K+1)-1:0] corrupt_count;
+    wire [$clog2(K+1)-1:0] corrupt_count_a, corrupt_count_b;
     wire [ROWS*COLS*ACC_W-1:0] result;
 
     tensor_core #(.ROWS(ROWS),.COLS(COLS),.K(K),.DATA_W(DATA_W),.ACC_W(ACC_W)) dut (
         .clk(clk), .rst_n(rst_n), .start(start),
-        .dma_a_row(dma_a_row), .dma_b_row(dma_b_row), .dma_b_checksum(dma_b_checksum),
-        .done(done), .corrupt_count(corrupt_count), .result(result)
+        .dma_a_row(dma_a_row), .dma_b_row(dma_b_row),
+        .dma_a_checksum(dma_a_checksum), .dma_b_checksum(dma_b_checksum),
+        .done(done), .corrupt_count_a(corrupt_count_a), .corrupt_count_b(corrupt_count_b),
+        .result(result)
     );
 
     initial clk = 0;
@@ -88,6 +90,7 @@ module tensor_core_tb;
                 dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
             for (j = 0; j < COLS; j = j+1)
                 dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
+            dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = fletcher32_of(dma_b_row);
             @(posedge clk); #1;
         end
@@ -102,8 +105,12 @@ module tensor_core_tb;
                     errors = errors + 1;
                 end
 
-        if (corrupt_count !== 0) begin
-            $display("FAIL corrupt_count=%0d expected=0 (all B-strips were clean)", corrupt_count);
+        if (corrupt_count_a !== 0) begin
+            $display("FAIL corrupt_count_a=%0d expected=0 (all A-strips were clean)", corrupt_count_a);
+            errors = errors + 1;
+        end
+        if (corrupt_count_b !== 0) begin
+            $display("FAIL corrupt_count_b=%0d expected=0 (all B-strips were clean)", corrupt_count_b);
             errors = errors + 1;
         end
 
