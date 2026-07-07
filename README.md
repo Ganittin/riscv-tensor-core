@@ -24,7 +24,7 @@ RVV assembly (vfmacc.vf)
 |`mac\_array16\_expanded.v`|fully elaborated version — 2075 lines, 8192 flip-flops, 256 multiplier trees|
 |`fletcher32.v`|combinational Fletcher-32 checksum over one strip (A or B) — same algorithm as `sw/matmul\_checked.c`, instantiated twice in `tensor\_core.v`|
 |`scratchpad.v`|double-buffered dual-port SRAM — 2*K-deep banks (wr\_buf/rd\_buf select) + per-slot A/B-strip validity, DMA write port + registered MAC read port|
-|`fsm.v`|control FSM — independent loader (LOAD into shadow bank, drops corrupt A/B-strips) + compute (CLEAR→PRIME→COMPUTE→DRAIN→DONE) blocks, synced by a shadow\_valid/consume handshake|
+|`fsm.v`|control FSM — independent loader (LOAD into shadow bank, drops corrupt A/B-strips, records which k's as a_bad\_mask/b\_bad\_mask) + compute (CLEAR→PRIME→COMPUTE→DRAIN→DONE) blocks, synced by a shadow\_valid/consume handshake|
 |`tensor\_core.v`|top-level — FSM + scratchpad + mac\_array16 + fletcher32 + output register|
 
 ## Testbenches
@@ -38,7 +38,7 @@ RVV assembly (vfmacc.vf)
 |`fletcher32\_tb.v`|known row → known checksum, single-bit corruption changes it|
 |`tensor\_core\_tb.v`|integration: FSM + scratchpad + mac\_array16 + drain, driven through the real DMA interface end-to-end|
 |`tensor\_core\_double\_buffer\_tb.v`|two tiles back-to-back via `load\_ready`: correctness of both results, measured done-to-done latency proving tile B's LOAD overlapped tile A's compute, and a negative case confirming a premature 3rd `start` is dropped|
-|`tensor\_core\_checksum\_tb.v`|four tiles back-to-back, each a different corruption pattern: B-only, A-only, A+B on the *same* k (dropped exactly once, not double), and clean — each verifies the excluded k-term, independent `corrupt\_count\_a`/`corrupt\_count\_b`, identical no-stall latency across all four, and a clean reset after three corrupted tiles in a row|
+|`tensor\_core\_checksum\_tb.v`|six tiles back-to-back, each a different corruption pattern: B-only, A-only, A+B on the *same* k (dropped exactly once, not double), clean, A+B on two *different* k's (proves `a\_bad\_mask`/`b\_bad\_mask` disambiguate this from the same-k case — `popcount` differs: 1 vs 2), and B bad at k=K-1 (regression test for a real off-by-one bug caught during development) — each verifies the excluded k-term(s), the exact bad-k bit position(s), identical no-stall latency across all six, and a clean reset after three corrupted tiles in a row|
 
 ## RVV Software (C + RISC-V Vector Intrinsics)
 
@@ -90,23 +90,29 @@ LOAD cycle (`tensor_core.v`). A mismatch on either operand is dropped —
 excluded from the accumulate via the scratchpad's per-slot
 `valid_flat_a`/`valid_flat_b` (`scratchpad.v`), ANDed together before gating the
 MAC array's enable — and the loader keeps sliding through the remaining
-k-steps; no stall, no retry, no whole-tile abort. `corrupt_count_a` and
-`corrupt_count_b` surface how many strips were dropped, tracked independently
-(not combined) so a persistently faulty DMA channel can be told apart from the
-other — a k with both operands bad increments both counters, since they're
-diagnostic per-path counts, not a partition of dropped k-terms. Both are valid
-alongside `result`/`done` with equal standing — not a footnote to check only on
-suspicion, part of the tile's result contract. This is an intentional,
+k-steps; no stall, no retry, no whole-tile abort. `a_bad_mask`/`b_bad_mask`
+record exactly *which* k's were dropped per operand (bit k set = that strip
+failed), not just how many — a scalar count can't disambiguate "1 k bad on
+both operands" from "2 different k's each bad on one operand" (both give the
+same counts but a different number of terms actually missing from the sum);
+`popcount(a_bad_mask | b_bad_mask)` resolves this exactly. Both masks are
+valid alongside `result`/`done` with equal standing — not a footnote to check
+only on suspicion, part of the tile's result contract. This is an intentional,
 different-by-design behavior from `sw/matmul_checked.c`'s abort-and-free-on-
 mismatch, not a compromise on it: the software path is zero-tolerance batch
 validation, the hardware path is graceful degradation with an honest
 accounting, so one corrupted strip never becomes the price of stalling the
-whole pipeline. Verified in `tensor_core_checksum_tb.v` across four back-to-back
-tiles — B-only corrupted, A-only corrupted, both corrupted on the same k
-(dropped exactly once, `corrupt_count_a==1 && corrupt_count_b==1`, not
-double-dropped), and clean — each with a result matching a reference with the
-right k-term excluded, identical cycle latency across all four (no stall), and
-the counters resetting cleanly even after three corrupted tiles in a row.
+whole pipeline. Verified in `tensor_core_checksum_tb.v` across six back-to-back
+tiles, including the disambiguation case (A and B bad on different k's — proven
+distinct from the same-k case via popcount) and a dedicated regression test for
+a real bug caught during development: gating the mask write on raw `ld_cnt`
+instead of the registered `we_a`/`dma_k` silently never checked k=K-1 at all
+(a scalar count couldn't reveal this either — it just quietly undercounted).
+Fixed by gating on `we_a`/`we_b`/`dma_k` (matching `scratchpad.v`'s own write
+timing) and detecting load-completion on `ld_cnt==K+1` rather than `K`, to give
+the final bit's non-blocking write one cycle to settle before the shadow
+snapshot reads it — costs one more cycle per tile (39→40 for a single isolated
+tile), same kind of accepted cost as the double-buffering handshake cycle.
 * **FP16 multiplier** — replace integer `a\*b` with IEEE 754 half-precision:
 exponent alignment, mantissa Wallace tree, normalize, round. Weeks of RTL.
 * **Scale to 16×16×16** — outer tile loop in FSM, multiple C tiles.
@@ -118,7 +124,8 @@ exponent alignment, mantissa Wallace tree, normalize, round. Weeks of RTL.
 Implemented at both layers: `sw/matmul_checked.c` validates B in software
 (abort + free the whole result on any mismatch); `fletcher32.v`/`fsm.v` validate
 *both* A and B in the RTL layer (drop the corrupt strip, keep computing, report
-per-operand counts) — see "Known issues / next" above for why the two differ.
+per-operand bitmasks of exactly which k's) — see "Known issues / next" above
+for why the two differ.
 * Accumulators never spill to memory mid-computation.
 * Scratchpad bandwidth designed to exactly saturate MAC array input width.
 

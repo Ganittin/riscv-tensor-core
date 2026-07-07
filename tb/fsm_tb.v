@@ -6,7 +6,7 @@ module fsm_tb;
     wire clear, en, drain, done, we_a, we_b;
     wire [$clog2(K)-1:0]      k_step, dma_k;
     wire wr_buf, rd_buf, load_ready;
-    wire [$clog2(K+1)-1:0]    corrupt_count_a, corrupt_count_b;
+    wire [K-1:0]              a_bad_mask, b_bad_mask;
 
     tensor_fsm #(.K(K)) dut (
         .clk(clk),.rst_n(rst_n),.start(start),
@@ -15,7 +15,7 @@ module fsm_tb;
         .we_a(we_a),.we_b(we_b),.dma_k(dma_k),
         .drain(drain),.done(done),
         .wr_buf(wr_buf),.rd_buf(rd_buf),.load_ready(load_ready),
-        .corrupt_count_a(corrupt_count_a),.corrupt_count_b(corrupt_count_b)
+        .a_bad_mask(a_bad_mask),.b_bad_mask(b_bad_mask)
     );
 
     initial clk=0;

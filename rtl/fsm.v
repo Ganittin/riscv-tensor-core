@@ -27,14 +27,27 @@
 // retried — and the loader keeps sliding to the next k. Since a_flat*b_flat
 // is the product actually accumulated, either operand being bad invalidates
 // that k-term (see valid_flat_a & valid_flat_b gating in tensor_core.v).
-// corrupt_cnt_a/corrupt_cnt_b track how many strips were dropped per buffer,
-// independently — a k with both operands bad increments both counters, so
-// they're diagnostic (which path is faulty), not a partition of dropped
-// k-terms. Each is latched into shadow_corrupt_cnt_a/_b alongside shadow_buf
-// when a load completes, then captured into the compute side's
-// corrupt_count_a/_b outputs alongside rd_buf at the same `consume`
-// handshake — so both are valid alongside result/done, same standing as
-// either.
+// a_bad_mask/b_bad_mask record exactly which k's were dropped per buffer —
+// bit k set means that strip failed its checksum. Bit-indexed by dma_k,
+// gated by we_a/we_b — NOT raw ld_cnt, which is one window ahead of when
+// we_a/dma_k actually take effect and would silently check the wrong k
+// (this was a real bug caught during development: gating on ld_cnt directly
+// checked k against the *previous* k's data, and never checked k=K-1 at all,
+// since ld_cnt never equals K-1 while also being <K in the same window it
+// matters). Latched into shadow_bad_a/_b when a load completes, then
+// captured into the compute side's a_bad_mask/b_bad_mask outputs alongside
+// rd_buf at the same `consume` handshake — so both are valid alongside
+// result/done, same standing as either. Completion is detected on
+// ld_cnt==K+1, not K — the bit for the final k is written at the same edge
+// ld_cnt reaches K, so latching the shadow snapshot one cycle later (K+1)
+// avoids reading ld_bad_a/_b before that last non-blocking write has
+// settled (same-edge race). Costs one extra cycle per tile, same kind of
+// accepted cost as the double-buffering handshake cycle.
+// Chosen over scalar counts specifically because counts can't disambiguate
+// "1 k bad on both operands" from "2 different k's each bad on one operand"
+// — both give the same pair of counts but a different number of terms
+// actually missing from the sum. Masks resolve this exactly:
+// popcount(a_bad_mask | b_bad_mask) is the true number of dropped terms.
 
 module tensor_fsm #(parameter K=16)(
     input  wire clk, rst_n, start, a_strip_ok, b_strip_ok,
@@ -45,8 +58,8 @@ module tensor_fsm #(parameter K=16)(
     output reg  drain, done,
     output wire wr_buf, rd_buf,
     output wire load_ready,
-    output reg  [$clog2(K+1)-1:0] corrupt_count_a,
-    output reg  [$clog2(K+1)-1:0] corrupt_count_b
+    output reg  [K-1:0] a_bad_mask,
+    output reg  [K-1:0] b_bad_mask
 );
     localparam IDLE=3'd0, CLEAR=3'd1, PRIME=3'd2, COMPUTE=3'd3, DRAIN_ST=3'd4, DONE_ST=3'd5;
     localparam L_IDLE=1'd0, L_LOAD=1'd1;
@@ -57,10 +70,10 @@ module tensor_fsm #(parameter K=16)(
     reg        wr_buf_r;
     reg        shadow_valid;
     reg        shadow_buf;
-    reg  [$clog2(K+1)-1:0] corrupt_cnt_a [0:1];
-    reg  [$clog2(K+1)-1:0] corrupt_cnt_b [0:1];
-    reg  [$clog2(K+1)-1:0] shadow_corrupt_cnt_a;
-    reg  [$clog2(K+1)-1:0] shadow_corrupt_cnt_b;
+    reg  [K-1:0] ld_bad_a [0:1];
+    reg  [K-1:0] ld_bad_b [0:1];
+    reg  [K-1:0] shadow_bad_a;
+    reg  [K-1:0] shadow_bad_b;
 
     reg  [2:0] state, next;
     reg  [4:0] k_cnt;
@@ -78,19 +91,25 @@ module tensor_fsm #(parameter K=16)(
         if (!rst_n) begin
             lstate <= L_IDLE; ld_cnt <= 0; wr_buf_r <= 0;
             shadow_valid <= 0; shadow_buf <= 0;
-            shadow_corrupt_cnt_a <= 0; shadow_corrupt_cnt_b <= 0;
-            corrupt_cnt_a[0] <= 0; corrupt_cnt_a[1] <= 0;
-            corrupt_cnt_b[0] <= 0; corrupt_cnt_b[1] <= 0;
+            shadow_bad_a <= 0; shadow_bad_b <= 0;
+            ld_bad_a[0] <= 0; ld_bad_a[1] <= 0;
+            ld_bad_b[0] <= 0; ld_bad_b[1] <= 0;
             we_a <= 0; we_b <= 0; dma_k <= 0;
         end else begin
+            // record checksum validity for whichever slice we_a/dma_k
+            // currently point at — these are already correctly delayed to
+            // match scratchpad.v's own write timing (see header comment).
+            if (we_a) ld_bad_a[wr_buf_r][dma_k] <= !a_strip_ok;
+            if (we_b) ld_bad_b[wr_buf_r][dma_k] <= !b_strip_ok;
+
             we_a <= 0; we_b <= 0;
             case (lstate)
                 L_IDLE: begin
                     if (start && load_ready) begin
                         lstate <= L_LOAD;
                         ld_cnt <= 0;
-                        corrupt_cnt_a[wr_buf_r] <= 0;
-                        corrupt_cnt_b[wr_buf_r] <= 0;
+                        ld_bad_a[wr_buf_r] <= 0;
+                        ld_bad_b[wr_buf_r] <= 0;
                     end
                     if (consume) shadow_valid <= 0;
                 end
@@ -100,22 +119,18 @@ module tensor_fsm #(parameter K=16)(
                         we_a  <= 1;
                         we_b  <= 1;
                         dma_k <= ld_cnt[$clog2(K)-1:0];
-                        // bad strip: dropped, never retried — just count it
-                        // and keep sliding to the next k. Independent per
-                        // operand — a k with both bad increments both.
-                        if (!a_strip_ok)
-                            corrupt_cnt_a[wr_buf_r] <= corrupt_cnt_a[wr_buf_r] + 1;
-                        if (!b_strip_ok)
-                            corrupt_cnt_b[wr_buf_r] <= corrupt_cnt_b[wr_buf_r] + 1;
                     end
                     ld_cnt <= ld_cnt + 1;
-                    if (ld_cnt == K) begin
-                        lstate               <= L_IDLE;
-                        shadow_valid         <= 1;
-                        shadow_buf           <= wr_buf_r;
-                        shadow_corrupt_cnt_a <= corrupt_cnt_a[wr_buf_r];
-                        shadow_corrupt_cnt_b <= corrupt_cnt_b[wr_buf_r];
-                        wr_buf_r             <= ~wr_buf_r;
+                    // K+1, not K: gives the final bit's write (above, same
+                    // edge ld_cnt reaches K) one full cycle to settle into
+                    // ld_bad_a/_b before this snapshot reads them.
+                    if (ld_cnt == K+1) begin
+                        lstate       <= L_IDLE;
+                        shadow_valid <= 1;
+                        shadow_buf   <= wr_buf_r;
+                        shadow_bad_a <= ld_bad_a[wr_buf_r];
+                        shadow_bad_b <= ld_bad_b[wr_buf_r];
+                        wr_buf_r     <= ~wr_buf_r;
                     end
                     // consume can't fire mid-load: shadow_valid is already 1
                     // only once this load completes, and a new load can't
@@ -147,16 +162,16 @@ module tensor_fsm #(parameter K=16)(
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             clear<=0; en<=0; k_step<=0; drain<=0; done<=0;
-            k_cnt<=0; rd_buf_r<=0; corrupt_count_a<=0; corrupt_count_b<=0;
+            k_cnt<=0; rd_buf_r<=0; a_bad_mask<=0; b_bad_mask<=0;
         end else begin
             clear<=0; en<=0; drain<=0; done<=0;
             case (state)
                 IDLE: begin
                     k_cnt <= 0;
                     if (consume) begin
-                        rd_buf_r        <= shadow_buf;
-                        corrupt_count_a <= shadow_corrupt_cnt_a;
-                        corrupt_count_b <= shadow_corrupt_cnt_b;
+                        rd_buf_r   <= shadow_buf;
+                        a_bad_mask <= shadow_bad_a;
+                        b_bad_mask <= shadow_bad_b;
                     end
                 end
 
@@ -192,9 +207,9 @@ module tensor_fsm #(parameter K=16)(
                 DONE_ST: begin
                     done <= 1;
                     if (consume) begin
-                        rd_buf_r        <= shadow_buf;
-                        corrupt_count_a <= shadow_corrupt_cnt_a;
-                        corrupt_count_b <= shadow_corrupt_cnt_b;
+                        rd_buf_r   <= shadow_buf;
+                        a_bad_mask <= shadow_bad_a;
+                        b_bad_mask <= shadow_bad_b;
                     end
                 end
 

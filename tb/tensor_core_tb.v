@@ -12,14 +12,14 @@ module tensor_core_tb;
     reg [COLS*DATA_W-1:0] dma_b_row;
     reg [31:0] dma_a_checksum, dma_b_checksum;
     wire done;
-    wire [$clog2(K+1)-1:0] corrupt_count_a, corrupt_count_b;
+    wire [K-1:0] a_bad_mask, b_bad_mask;
     wire [ROWS*COLS*ACC_W-1:0] result;
 
     tensor_core #(.ROWS(ROWS),.COLS(COLS),.K(K),.DATA_W(DATA_W),.ACC_W(ACC_W)) dut (
         .clk(clk), .rst_n(rst_n), .start(start),
         .dma_a_row(dma_a_row), .dma_b_row(dma_b_row),
         .dma_a_checksum(dma_a_checksum), .dma_b_checksum(dma_b_checksum),
-        .done(done), .corrupt_count_a(corrupt_count_a), .corrupt_count_b(corrupt_count_b),
+        .done(done), .a_bad_mask(a_bad_mask), .b_bad_mask(b_bad_mask),
         .result(result)
     );
 
@@ -105,12 +105,12 @@ module tensor_core_tb;
                     errors = errors + 1;
                 end
 
-        if (corrupt_count_a !== 0) begin
-            $display("FAIL corrupt_count_a=%0d expected=0 (all A-strips were clean)", corrupt_count_a);
+        if (a_bad_mask !== 0) begin
+            $display("FAIL a_bad_mask=%b expected=0 (all A-strips were clean)", a_bad_mask);
             errors = errors + 1;
         end
-        if (corrupt_count_b !== 0) begin
-            $display("FAIL corrupt_count_b=%0d expected=0 (all B-strips were clean)", corrupt_count_b);
+        if (b_bad_mask !== 0) begin
+            $display("FAIL b_bad_mask=%b expected=0 (all B-strips were clean)", b_bad_mask);
             errors = errors + 1;
         end
 

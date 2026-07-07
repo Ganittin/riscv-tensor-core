@@ -5,12 +5,13 @@
 // either operand doesn't stall or abort — it's recorded in the scratchpad's
 // valid_flat_a/valid_flat_b (see scratchpad.v) and gates the MAC array's
 // enable directly (en_gated), while the FSM's own k_cnt/en bookkeeping keeps
-// sliding through all K steps untouched. corrupt_count_a/corrupt_count_b
-// (from the FSM) surface how many strips were dropped per operand, valid
-// alongside result/done — same standing as either, not a footnote. Tracked
-// independently rather than combined so a persistently faulty DMA channel
-// (A vs B) can be told apart; a k with both operands bad increments both
-// counters, so they're diagnostic, not a partition of dropped k-terms.
+// sliding through all K steps untouched. a_bad_mask/b_bad_mask (from the FSM)
+// surface exactly which k's were dropped per operand, valid alongside
+// result/done — same standing as either, not a footnote. Bitmasks rather
+// than scalar counts specifically because counts can't disambiguate "1 k bad
+// on both operands" from "2 different k's each bad on one operand" — both
+// give the same counts but a different number of terms actually missing.
+// popcount(a_bad_mask | b_bad_mask) is the exact number of dropped terms.
 
 module tensor_core #(
     parameter ROWS   = 16,
@@ -28,8 +29,8 @@ module tensor_core #(
     input  wire [31:0] dma_b_checksum,        // trusted reference, same cycle as dma_b_row
     output wire done,
     output wire load_ready,   // high when a second `start` (next tile) can be accepted
-    output wire [$clog2(K+1)-1:0] corrupt_count_a,  // dropped A-strips in the just-finished tile
-    output wire [$clog2(K+1)-1:0] corrupt_count_b,  // dropped B-strips in the just-finished tile
+    output wire [K-1:0] a_bad_mask,  // bit k set: A-strip k was dropped in the just-finished tile
+    output wire [K-1:0] b_bad_mask,  // bit k set: B-strip k was dropped in the just-finished tile
     output reg  [ROWS*COLS*ACC_W-1:0] result   // C tile output
 );
 
@@ -57,7 +58,7 @@ module tensor_core #(
         .we_a(we_a),.we_b(we_b),.dma_k(dma_k),
         .drain(drain),.done(done),
         .wr_buf(wr_buf),.rd_buf(rd_buf),.load_ready(load_ready),
-        .corrupt_count_a(corrupt_count_a),.corrupt_count_b(corrupt_count_b)
+        .a_bad_mask(a_bad_mask),.b_bad_mask(b_bad_mask)
     );
 
     // ── scratchpad ────────────────────────────────────────────────────────────
