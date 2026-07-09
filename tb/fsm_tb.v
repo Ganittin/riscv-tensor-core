@@ -3,19 +3,23 @@ module fsm_tb;
     parameter K=16, DMA_LAT=8;
 
     reg  clk, rst_n, start, a_strip_ok = 1, b_strip_ok = 1;
+    reg  a_ecc_corrected = 0, b_ecc_corrected = 0;
     wire clear, en, drain, done, we_a, we_b;
     wire [$clog2(K)-1:0]      k_step, dma_k;
     wire wr_buf, rd_buf, load_ready;
     wire [K-1:0]              a_bad_mask, b_bad_mask;
+    wire [K-1:0]              a_corrected_mask, b_corrected_mask;
 
     tensor_fsm #(.K(K)) dut (
         .clk(clk),.rst_n(rst_n),.start(start),
         .a_strip_ok(a_strip_ok),.b_strip_ok(b_strip_ok),
+        .a_ecc_corrected(a_ecc_corrected),.b_ecc_corrected(b_ecc_corrected),
         .clear(clear),.en(en),.k_step(k_step),
         .we_a(we_a),.we_b(we_b),.dma_k(dma_k),
         .drain(drain),.done(done),
         .wr_buf(wr_buf),.rd_buf(rd_buf),.load_ready(load_ready),
-        .a_bad_mask(a_bad_mask),.b_bad_mask(b_bad_mask)
+        .a_bad_mask(a_bad_mask),.b_bad_mask(b_bad_mask),
+        .a_corrected_mask(a_corrected_mask),.b_corrected_mask(b_corrected_mask)
     );
 
     initial clk=0;

@@ -5,21 +5,25 @@
 // the scratchpad's registered-read latency the PRIME state was built to fix.
 
 module tensor_core_tb;
-    parameter ROWS=16, COLS=16, K=16, DATA_W=16, ACC_W=32;
+    parameter ROWS=16, COLS=16, K=16, DATA_W=16, CODE_W=22, HFIELD=21, ACC_W=32;
 
     reg clk, rst_n, start;
-    reg [ROWS*DATA_W-1:0] dma_a_row;
+    reg [ROWS*DATA_W-1:0] dma_a_row;       // plain, used only to compute dma_a_checksum
     reg [COLS*DATA_W-1:0] dma_b_row;
+    reg [ROWS*CODE_W-1:0] dma_a_row_enc;   // ECC-encoded, drives the dut
+    reg [COLS*CODE_W-1:0] dma_b_row_enc;
     reg [31:0] dma_a_checksum, dma_b_checksum;
     wire done;
     wire [K-1:0] a_bad_mask, b_bad_mask;
+    wire [K-1:0] a_corrected_mask, b_corrected_mask;
     wire [ROWS*COLS*ACC_W-1:0] result;
 
-    tensor_core #(.ROWS(ROWS),.COLS(COLS),.K(K),.DATA_W(DATA_W),.ACC_W(ACC_W)) dut (
+    tensor_core #(.ROWS(ROWS),.COLS(COLS),.K(K),.DATA_W(DATA_W),.CODE_W(CODE_W),.ACC_W(ACC_W)) dut (
         .clk(clk), .rst_n(rst_n), .start(start),
-        .dma_a_row(dma_a_row), .dma_b_row(dma_b_row),
+        .dma_a_row_enc(dma_a_row_enc), .dma_b_row_enc(dma_b_row_enc),
         .dma_a_checksum(dma_a_checksum), .dma_b_checksum(dma_b_checksum),
         .done(done), .a_bad_mask(a_bad_mask), .b_bad_mask(b_bad_mask),
+        .a_corrected_mask(a_corrected_mask), .b_corrected_mask(b_corrected_mask),
         .result(result)
     );
 
@@ -52,6 +56,32 @@ module tensor_core_tb;
         end
     endfunction
 
+    // matches rtl/ecc_secded.v's per-element encode layout exactly — used to
+    // build the ECC-encoded bus for every clean element in this regression test
+    function [CODE_W-1:0] ecc_encode_of;
+        input [DATA_W-1:0] data_in;
+        integer p, pw, dpos;
+        reg [HFIELD:1] hfield;
+        reg group_xor;
+        begin
+            dpos = 0;
+            for (p = 1; p <= HFIELD; p = p+1) begin
+                if ((p & (p-1)) != 0) begin
+                    hfield[p] = data_in[dpos];
+                    dpos = dpos + 1;
+                end else
+                    hfield[p] = 1'b0;
+            end
+            for (pw = 1; pw <= HFIELD; pw = pw*2) begin
+                group_xor = 1'b0;
+                for (p = 1; p <= HFIELD; p = p+1)
+                    if ((p & pw) != 0 && p != pw) group_xor = group_xor ^ hfield[p];
+                hfield[pw] = group_xor;
+            end
+            ecc_encode_of = {hfield, ^hfield};
+        end
+    endfunction
+
     initial begin
         $dumpfile("tensor_core.vcd");
         $dumpvars(0, tensor_core_tb);
@@ -72,7 +102,7 @@ module tensor_core_tb;
                     C_ref[i][j] = C_ref[i][j] + A[i][k] * B[k][j];
             end
 
-        rst_n = 0; start = 0; dma_a_row = 0; dma_b_row = 0;
+        rst_n = 0; start = 0; dma_a_row_enc = 0; dma_b_row_enc = 0;
         repeat(2) @(posedge clk); #1;
         rst_n = 1; @(posedge clk); #1;
 
@@ -86,10 +116,14 @@ module tensor_core_tb;
         // one K-column of A (all ROWS values) + one K-row of B (all COLS
         // values) presented per cycle, K cycles total
         for (k = 0; k < K; k = k+1) begin
-            for (i = 0; i < ROWS; i = i+1)
+            for (i = 0; i < ROWS; i = i+1) begin
                 dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
-            for (j = 0; j < COLS; j = j+1)
+                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(A[i][k]);
+            end
+            for (j = 0; j < COLS; j = j+1) begin
                 dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
+                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(B[k][j]);
+            end
             dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = fletcher32_of(dma_b_row);
             @(posedge clk); #1;
@@ -111,6 +145,14 @@ module tensor_core_tb;
         end
         if (b_bad_mask !== 0) begin
             $display("FAIL b_bad_mask=%b expected=0 (all B-strips were clean)", b_bad_mask);
+            errors = errors + 1;
+        end
+        if (a_corrected_mask !== 0) begin
+            $display("FAIL a_corrected_mask=%b expected=0 (no ECC corrections)", a_corrected_mask);
+            errors = errors + 1;
+        end
+        if (b_corrected_mask !== 0) begin
+            $display("FAIL b_corrected_mask=%b expected=0 (no ECC corrections)", b_corrected_mask);
             errors = errors + 1;
         end
 

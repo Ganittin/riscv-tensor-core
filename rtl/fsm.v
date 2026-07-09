@@ -48,9 +48,20 @@
 // — both give the same pair of counts but a different number of terms
 // actually missing from the sum. Masks resolve this exactly:
 // popcount(a_bad_mask | b_bad_mask) is the true number of dropped terms.
+//
+// a_ecc_corrected/b_ecc_corrected (from the ECC decoders upstream, see
+// tensor_core.v) tell the loader whether this LOAD cycle's strip had a
+// single-bit error that was silently fixed — not dropped, result still
+// correct. a_corrected_mask/b_corrected_mask record exactly which k's these
+// were, using the identical ld_bad_a/shadow_bad_a/a_bad_mask machinery
+// (same we_a/we_b/dma_k gating, same K+1 completion timing) rather than a
+// new mechanism — it's the same class of "which k, not just how many"
+// problem, so it gets the same fix already proven correct for the bad-strip
+// masks.
 
 module tensor_fsm #(parameter K=16)(
     input  wire clk, rst_n, start, a_strip_ok, b_strip_ok,
+    input  wire a_ecc_corrected, b_ecc_corrected,
     output reg  clear, en,
     output reg  [$clog2(K)-1:0] k_step,
     output reg  we_a, we_b,
@@ -59,7 +70,9 @@ module tensor_fsm #(parameter K=16)(
     output wire wr_buf, rd_buf,
     output wire load_ready,
     output reg  [K-1:0] a_bad_mask,
-    output reg  [K-1:0] b_bad_mask
+    output reg  [K-1:0] b_bad_mask,
+    output reg  [K-1:0] a_corrected_mask,
+    output reg  [K-1:0] b_corrected_mask
 );
     localparam IDLE=3'd0, CLEAR=3'd1, PRIME=3'd2, COMPUTE=3'd3, DRAIN_ST=3'd4, DONE_ST=3'd5;
     localparam L_IDLE=1'd0, L_LOAD=1'd1;
@@ -74,6 +87,10 @@ module tensor_fsm #(parameter K=16)(
     reg  [K-1:0] ld_bad_b [0:1];
     reg  [K-1:0] shadow_bad_a;
     reg  [K-1:0] shadow_bad_b;
+    reg  [K-1:0] ld_corr_a [0:1];
+    reg  [K-1:0] ld_corr_b [0:1];
+    reg  [K-1:0] shadow_corr_a;
+    reg  [K-1:0] shadow_corr_b;
 
     reg  [2:0] state, next;
     reg  [4:0] k_cnt;
@@ -92,15 +109,21 @@ module tensor_fsm #(parameter K=16)(
             lstate <= L_IDLE; ld_cnt <= 0; wr_buf_r <= 0;
             shadow_valid <= 0; shadow_buf <= 0;
             shadow_bad_a <= 0; shadow_bad_b <= 0;
+            shadow_corr_a <= 0; shadow_corr_b <= 0;
             ld_bad_a[0] <= 0; ld_bad_a[1] <= 0;
             ld_bad_b[0] <= 0; ld_bad_b[1] <= 0;
+            ld_corr_a[0] <= 0; ld_corr_a[1] <= 0;
+            ld_corr_b[0] <= 0; ld_corr_b[1] <= 0;
             we_a <= 0; we_b <= 0; dma_k <= 0;
         end else begin
-            // record checksum validity for whichever slice we_a/dma_k
-            // currently point at — these are already correctly delayed to
-            // match scratchpad.v's own write timing (see header comment).
+            // record checksum validity / ECC-correction for whichever slice
+            // we_a/dma_k currently point at — these are already correctly
+            // delayed to match scratchpad.v's own write timing (see header
+            // comment).
             if (we_a) ld_bad_a[wr_buf_r][dma_k] <= !a_strip_ok;
             if (we_b) ld_bad_b[wr_buf_r][dma_k] <= !b_strip_ok;
+            if (we_a) ld_corr_a[wr_buf_r][dma_k] <= a_ecc_corrected;
+            if (we_b) ld_corr_b[wr_buf_r][dma_k] <= b_ecc_corrected;
 
             we_a <= 0; we_b <= 0;
             case (lstate)
@@ -110,6 +133,8 @@ module tensor_fsm #(parameter K=16)(
                         ld_cnt <= 0;
                         ld_bad_a[wr_buf_r] <= 0;
                         ld_bad_b[wr_buf_r] <= 0;
+                        ld_corr_a[wr_buf_r] <= 0;
+                        ld_corr_b[wr_buf_r] <= 0;
                     end
                     if (consume) shadow_valid <= 0;
                 end
@@ -130,6 +155,8 @@ module tensor_fsm #(parameter K=16)(
                         shadow_buf   <= wr_buf_r;
                         shadow_bad_a <= ld_bad_a[wr_buf_r];
                         shadow_bad_b <= ld_bad_b[wr_buf_r];
+                        shadow_corr_a <= ld_corr_a[wr_buf_r];
+                        shadow_corr_b <= ld_corr_b[wr_buf_r];
                         wr_buf_r     <= ~wr_buf_r;
                     end
                     // consume can't fire mid-load: shadow_valid is already 1
@@ -163,6 +190,7 @@ module tensor_fsm #(parameter K=16)(
         if (!rst_n) begin
             clear<=0; en<=0; k_step<=0; drain<=0; done<=0;
             k_cnt<=0; rd_buf_r<=0; a_bad_mask<=0; b_bad_mask<=0;
+            a_corrected_mask<=0; b_corrected_mask<=0;
         end else begin
             clear<=0; en<=0; drain<=0; done<=0;
             case (state)
@@ -172,6 +200,8 @@ module tensor_fsm #(parameter K=16)(
                         rd_buf_r   <= shadow_buf;
                         a_bad_mask <= shadow_bad_a;
                         b_bad_mask <= shadow_bad_b;
+                        a_corrected_mask <= shadow_corr_a;
+                        b_corrected_mask <= shadow_corr_b;
                     end
                 end
 
@@ -210,6 +240,8 @@ module tensor_fsm #(parameter K=16)(
                         rd_buf_r   <= shadow_buf;
                         a_bad_mask <= shadow_bad_a;
                         b_bad_mask <= shadow_bad_b;
+                        a_corrected_mask <= shadow_corr_a;
+                        b_corrected_mask <= shadow_corr_b;
                     end
                 end
 

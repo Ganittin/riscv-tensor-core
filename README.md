@@ -7,12 +7,13 @@ RISC-V vector matmul → RTL tensor core, built from scratch, no shortcuts.
 ```
 RVV assembly (vfmacc.vf)
   → tiled GEMM (j-outer, accumulators never spill)
-    → Fletcher-32 checksummed A/B-strip validation (every strip, every time)
-      → RTL MAC cell (acc <= acc + a\*b)
-        → 16x16 MAC array (256 cells, generate/genvar, 512 FLOPs/cycle)
-          → scratchpad SRAM (1KB, 512 bits/cycle, dual-port)
-            → control FSM (double-buffered: loader + compute run concurrently)
-              → tensor\_core top-level (all blocks wired, firing)
+    → Hamming-SECDED ECC (per-element, corrects single-bit DMA flips in-flight)
+      → Fletcher-32 checksummed A/B-strip validation (every strip, every time)
+        → RTL MAC cell (acc <= acc + a\*b)
+          → 16x16 MAC array (256 cells, generate/genvar, 512 FLOPs/cycle)
+            → scratchpad SRAM (1KB, 512 bits/cycle, dual-port)
+              → control FSM (double-buffered: loader + compute run concurrently)
+                → tensor\_core top-level (all blocks wired, firing)
 ```
 
 ## RTL (Verilog)
@@ -23,9 +24,10 @@ RVV assembly (vfmacc.vf)
 |`mac\_array16.v`|16×16 array of mac\_cell — 256 parallel MACs, generate/genvar stencil|
 |`mac\_array16\_expanded.v`|fully elaborated version — 2075 lines, 8192 flip-flops, 256 multiplier trees|
 |`fletcher32.v`|combinational Fletcher-32 checksum over one strip (A or B) — same algorithm as `sw/matmul\_checked.c`, instantiated twice in `tensor\_core.v`|
+|`ecc\_secded.v`|extended-Hamming SECDED word decoder (`ecc_decode_word`) + per-element row wrapper (`ecc_decode_row`, generate/genvar over 16 lanes like `mac\_array16.v`) — corrects single-bit DMA flips before `fletcher32`/`scratchpad` ever see the data, instantiated twice (A, B) in `tensor\_core.v`|
 |`scratchpad.v`|double-buffered dual-port SRAM — 2*K-deep banks (wr\_buf/rd\_buf select) + per-slot A/B-strip validity, DMA write port + registered MAC read port|
-|`fsm.v`|control FSM — independent loader (LOAD into shadow bank, drops corrupt A/B-strips, records which k's as a_bad\_mask/b\_bad\_mask) + compute (CLEAR→PRIME→COMPUTE→DRAIN→DONE) blocks, synced by a shadow\_valid/consume handshake|
-|`tensor\_core.v`|top-level — FSM + scratchpad + mac\_array16 + fletcher32 + output register|
+|`fsm.v`|control FSM — independent loader (LOAD into shadow bank, drops corrupt A/B-strips, records which k's as a_bad\_mask/b\_bad\_mask, and which k's ECC silently fixed as a\_corrected\_mask/b\_corrected\_mask) + compute (CLEAR→PRIME→COMPUTE→DRAIN→DONE) blocks, synced by a shadow\_valid/consume handshake|
+|`tensor\_core.v`|top-level — FSM + scratchpad + mac\_array16 + fletcher32 + ecc\_secded + output register|
 
 ## Testbenches
 
@@ -36,9 +38,11 @@ RVV assembly (vfmacc.vf)
 |`scratchpad\_tb.v`|DMA fill all K slices, MAC read each slice, bandwidth, A/B-strip validity readback|
 |`fsm\_tb.v`|full state sequence, cycle-accurate trace|
 |`fletcher32\_tb.v`|known row → known checksum, single-bit corruption changes it|
+|`ecc\_secded\_tb.v`|known word → clean decode, single-bit flip on a data position (corrected), single-bit flip on a parity position (corrected), single-bit flip on the overall-parity bit itself (corrected, data unaffected), two-bit flip (uncorrectable)|
 |`tensor\_core\_tb.v`|integration: FSM + scratchpad + mac\_array16 + drain, driven through the real DMA interface end-to-end|
 |`tensor\_core\_double\_buffer\_tb.v`|two tiles back-to-back via `load\_ready`: correctness of both results, measured done-to-done latency proving tile B's LOAD overlapped tile A's compute, and a negative case confirming a premature 3rd `start` is dropped|
 |`tensor\_core\_checksum\_tb.v`|six tiles back-to-back, each a different corruption pattern: B-only, A-only, A+B on the *same* k (dropped exactly once, not double), clean, A+B on two *different* k's (proves `a\_bad\_mask`/`b\_bad\_mask` disambiguate this from the same-k case — `popcount` differs: 1 vs 2), and B bad at k=K-1 (regression test for a real off-by-one bug caught during development) — each verifies the excluded k-term(s), the exact bad-k bit position(s), identical no-stall latency across all six, and a clean reset after three corrupted tiles in a row|
+|`tensor\_core\_ecc\_tb.v`|five tiles back-to-back, each a different bit-error pattern injected into the ECC-encoded DMA bus itself (not the checksum reference): clean, a single-bit flip on one A element (corrected in-flight, result unchanged, `a_corrected_mask` set, nothing dropped), a single-bit flip on one B element (mirrored), a two-bit flip within one element (uncorrectable, falls through to the existing drop path), and two *separate* single-bit flips in two *different* elements in the same transfer (both corrected independently — the exact case whole-row ECC coding would have failed) — all five prove identical no-stall latency|
 
 ## RVV Software (C + RISC-V Vector Intrinsics)
 
@@ -63,9 +67,11 @@ iverilog -g2012 -o mac16\_sim mac\_cell.v mac\_array16.v mac\_array16\_tb.v \&\&
 iverilog -g2012 -o scratch\_sim scratchpad.v scratchpad\_tb.v \&\& vvp scratch\_sim
 iverilog -g2012 -o fsm\_sim fsm.v fsm\_tb.v \&\& vvp fsm\_sim
 iverilog -g2012 -o fletcher32\_sim fletcher32.v fletcher32\_tb.v \&\& vvp fletcher32\_sim
-iverilog -g2012 -o tensor\_core\_sim fletcher32.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_tb.v \&\& vvp tensor\_core\_sim
-iverilog -g2012 -o double\_buffer\_sim fletcher32.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_double\_buffer\_tb.v \&\& vvp double\_buffer\_sim
-iverilog -g2012 -o checksum\_sim fletcher32.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_checksum\_tb.v \&\& vvp checksum\_sim
+iverilog -g2012 -o ecc\_secded\_sim ecc\_secded.v ecc\_secded\_tb.v \&\& vvp ecc\_secded\_sim
+iverilog -g2012 -o tensor\_core\_sim ecc\_secded.v fletcher32.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_tb.v \&\& vvp tensor\_core\_sim
+iverilog -g2012 -o double\_buffer\_sim ecc\_secded.v fletcher32.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_double\_buffer\_tb.v \&\& vvp double\_buffer\_sim
+iverilog -g2012 -o checksum\_sim ecc\_secded.v fletcher32.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_checksum\_tb.v \&\& vvp checksum\_sim
+iverilog -g2012 -o ecc\_int\_sim ecc\_secded.v fletcher32.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_ecc\_tb.v \&\& vvp ecc\_int\_sim
 ```
 
 ## Known issues / next
@@ -113,6 +119,39 @@ timing) and detecting load-completion on `ld_cnt==K+1` rather than `K`, to give
 the final bit's non-blocking write one cycle to settle before the shadow
 snapshot reads it — costs one more cycle per tile (39→40 for a single isolated
 tile), same kind of accepted cost as the double-buffering handshake cycle.
+* ~~**ECC (SECDED) correction**~~ — done: checksum can only detect corruption
+and drop the term; it can't fix anything, and `dma_a_row`/`dma_b_row` used to
+fan out to `fletcher32` and `scratchpad` on the exact same wire, same cycle —
+if the bus glitched, both the checker and the storage saw the identical
+already-damaged bits, and checksum only caught it because
+`dma_a_checksum`/`dma_b_checksum` arrived on separate wires. `ecc_secded.v`
+closes this: each of the 16 elements in a strip gets its own extended-Hamming
+SECDED code (22-bit codeword per 16-bit word — 5 Hamming parity bits + 1
+overall-parity bit for double-error detection), decoded and corrected
+*before* `fletcher32`/`scratchpad` ever see the data. Per-element granularity
+was chosen over one code across the whole 256-bit row specifically because
+whole-row coding only guarantees fixing one bit-flip per transfer — two
+independent single-bit hits landing in two different elements in the same
+256-bit transfer is a realistic noise scenario on a bus this wide, and
+whole-row coding would see that as 2 total errors and drop the whole thing
+(exactly the failure mode real memory/DMA ECC avoids by protecting at word
+granularity); the 37% bus overhead this costs is a transient DMA-wire cost,
+not a storage cost, since decoded data is still only `DATA_W` bits by the
+time it reaches the scratchpad. A double-bit (uncorrectable) error falls
+through unchanged to the existing checksum drop-and-slide path — `a_strip_ok
+= (checksum match) && !a_ecc_uncorrectable`, so the two backstops combine
+rather than compete. `a_corrected_mask`/`b_corrected_mask` (same
+latch/capture machinery as `a_bad_mask`/`b_bad_mask`, mirrored) record
+exactly which k's had a single-bit error silently fixed — not dropped,
+result still correct, but worth watching: a rising single-bit-correction
+rate on one channel is the same early-warning signal real ECC-DRAM error
+counters expose, invisible without it since every tile would otherwise
+complete with the right answer and unchanged latency. Verified in
+`ecc_secded_tb.v` (unit-level: clean, data-bit flip, parity-bit flip,
+overall-parity-bit flip, two-bit flip) and `tensor_core_ecc_tb.v` (five
+tiles, including the two-different-elements case that proves the
+per-element-granularity decision). Adds zero cycles of latency — ECC decode
+is purely combinational, ahead of the checksum comparison in the same cycle.
 * **FP16 multiplier** — replace integer `a\*b` with IEEE 754 half-precision:
 exponent alignment, mantissa Wallace tree, normalize, round. Weeks of RTL.
 * **Scale to 16×16×16** — outer tile loop in FSM, multiple C tiles.
@@ -126,6 +165,13 @@ Implemented at both layers: `sw/matmul_checked.c` validates B in software
 *both* A and B in the RTL layer (drop the corrupt strip, keep computing, report
 per-operand bitmasks of exactly which k's) — see "Known issues / next" above
 for why the two differ.
+* Fix what can be fixed before dropping what can't. `ecc_secded.v` corrects
+single-bit DMA corruption in-flight, closing the gap where `fletcher32` and
+`scratchpad` used to see the exact same possibly-corrupted wire; checksum
+mismatch and ECC's own uncorrectable flag then combine as a deterministic
+backstop for anything ECC can't fix — Hamming SECDED's double-error detection
+is mathematically guaranteed, not dependent on Fletcher-32 collision
+resistance alone.
 * Accumulators never spill to memory mid-computation.
 * Scratchpad bandwidth designed to exactly saturate MAC array input width.
 
