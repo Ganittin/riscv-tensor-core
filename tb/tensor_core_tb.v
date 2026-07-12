@@ -1,8 +1,15 @@
 `timescale 1ns/1ps
+`include "fp_test_utils.vh"
 // integration test: drives tensor_core.v end-to-end through the real DMA
 // interface (FSM -> scratchpad -> mac_array16 -> output register), unlike
 // mac_array16_tb.v which drives a_flat/b_flat directly and never exercises
 // the scratchpad's registered-read latency the PRIME state was built to fix.
+//
+// A/B values are still plain integers (easy to eyeball) but are fp16-encoded
+// before hitting the DMA bus -- fletcher32_of/ecc_encode_of operate on raw
+// bits and don't care whether those bits are int or fp16, so only the
+// packing (real_to_fp16) and the expected-result comparison (real_to_fp32)
+// need to change.
 
 module tensor_core_tb;
     parameter ROWS=16, COLS=16, K=16, DATA_W=16, CODE_W=22, HFIELD=21, ACC_W=32;
@@ -32,7 +39,7 @@ module tensor_core_tb;
 
     integer A [0:15][0:15];
     integer B [0:15][0:15];
-    integer C_ref [0:15][0:15];
+    real    C_ref [0:15][0:15];
     integer i, j, k, errors;
 
     function [ACC_W-1:0] get_c;
@@ -97,7 +104,7 @@ module tensor_core_tb;
 
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1) begin
-                C_ref[i][j] = 0;
+                C_ref[i][j] = 0.0;
                 for (k = 0; k < K; k = k+1)
                     C_ref[i][j] = C_ref[i][j] + A[i][k] * B[k][j];
             end
@@ -117,12 +124,12 @@ module tensor_core_tb;
         // values) presented per cycle, K cycles total
         for (k = 0; k < K; k = k+1) begin
             for (i = 0; i < ROWS; i = i+1) begin
-                dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
-                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(A[i][k]);
+                dma_a_row[i*DATA_W +: DATA_W] = real_to_fp16(A[i][k]);
+                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(A[i][k]));
             end
             for (j = 0; j < COLS; j = j+1) begin
-                dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
-                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(B[k][j]);
+                dma_b_row[j*DATA_W +: DATA_W] = real_to_fp16(B[k][j]);
+                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(B[k][j]));
             end
             dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = fletcher32_of(dma_b_row);
@@ -133,9 +140,9 @@ module tensor_core_tb;
 
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_ref[i][j]) begin
-                    $display("FAIL C[%0d][%0d]=%0d expected=%0d",
-                             i, j, get_c(i,j), C_ref[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_ref[i][j])) begin
+                    $display("FAIL C[%0d][%0d]=%g expected=%g",
+                             i, j, fp32_to_real(get_c(i,j)), C_ref[i][j]);
                     errors = errors + 1;
                 end
 

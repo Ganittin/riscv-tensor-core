@@ -1,11 +1,17 @@
 // ── MAC cell testbench ────────────────────────────────────────────────────────
 // Tests:
-//   1. basic accumulation: acc = sum(a[k] * b[k]) over k steps
+//   1. basic accumulation: acc = sum(a[k] * b[k]) over k steps (fp16 x fp16 -> fp32)
 //   2. clear between tiles: acc resets, new tile accumulates cleanly
 //   3. en=0: accumulator holds, no update
-//   4. async reset: acc zeros immediately
+//   4. async reset: acc zeros (+0.0) immediately
+//
+// All test values are small integers -- exactly representable in fp16, and
+// their fp32 accumulation is exact (well within fp32's 24-bit exact-integer
+// range) -- so expected values can be compared bit-exact against
+// real_to_fp32(<integer>) without worrying about rounding.
 
 `timescale 1ns/1ps
+`include "fp_test_utils.vh"
 
 module mac_cell_tb;
 
@@ -26,16 +32,16 @@ module mac_cell_tb;
     initial clk = 0;
     always #(CLK_PERIOD/2) clk = ~clk;
 
-    // expected accumulator (reference model)
-    integer expected;
+    // expected accumulator (reference model, in real arithmetic)
+    real    expected;
     integer errors;
     integer k;
 
     task tick;
-        input [DATA_W-1:0] ta, tb;
-        input              ten;
+        input real ta, tb;
+        input       ten;
         begin
-            a = ta; b = tb; en = ten; clear = 0;
+            a = real_to_fp16(ta); b = real_to_fp16(tb); en = ten; clear = 0;
             @(posedge clk); #1;
         end
     endtask
@@ -51,61 +57,61 @@ module mac_cell_tb;
 
         // ── test 1: accumulate k=0..7, a=k+1, b=2 ───────────────────────────
         $display("\n── test 1: basic accumulation ──");
-        expected = 0;
+        expected = 0.0;
         for (k = 0; k < 8; k = k+1) begin
             tick(k+1, 2, 1);
             expected = expected + (k+1)*2;
-            if (acc !== expected) begin
-                $display("FAIL k=%0d: acc=%0d expected=%0d", k, acc, expected);
+            if (acc !== real_to_fp32(expected)) begin
+                $display("FAIL k=%0d: acc=%h(%g) expected=%g", k, acc, fp32_to_real(acc), expected);
                 errors = errors + 1;
             end else
-                $display("  k=%0d  a=%0d b=2  product=%0d  acc=%0d  OK",
-                         k, k+1, (k+1)*2, acc);
+                $display("  k=%0d  a=%0d b=2  product=%0d  acc=%g  OK",
+                         k, k+1, (k+1)*2, fp32_to_real(acc));
         end
 
         // ── test 2: clear between tiles ──────────────────────────────────────
         $display("\n── test 2: tile boundary clear ──");
         clear = 1; en = 0; @(posedge clk); #1; clear = 0;
-        if (acc !== 0) begin
-            $display("FAIL after clear: acc=%0d expected=0", acc);
+        if (acc !== 32'h0000_0000) begin
+            $display("FAIL after clear: acc=%h expected=+0.0", acc);
             errors = errors + 1;
         end else
-            $display("  clear fired, acc=%0d  OK", acc);
+            $display("  clear fired, acc=%g  OK", fp32_to_real(acc));
 
         // new tile: a=3, b=3, three steps → expected = 27
-        expected = 0;
+        expected = 0.0;
         for (k = 0; k < 3; k = k+1) begin
             tick(3, 3, 1);
             expected = expected + 9;
         end
-        if (acc !== expected) begin
-            $display("FAIL new tile: acc=%0d expected=%0d", acc, expected);
+        if (acc !== real_to_fp32(expected)) begin
+            $display("FAIL new tile: acc=%g expected=%g", fp32_to_real(acc), expected);
             errors = errors + 1;
         end else
-            $display("  new tile acc=%0d  OK", acc);
+            $display("  new tile acc=%g  OK", fp32_to_real(acc));
 
         // ── test 3: en=0 holds accumulator ───────────────────────────────────
         $display("\n── test 3: en=0 holds ──");
         begin
-            integer held;
+            reg [ACC_W-1:0] held;
             held = acc;
             tick(99, 99, 0);   // big operands, but en=0
             tick(99, 99, 0);
             if (acc !== held) begin
-                $display("FAIL en=0 didn't hold: acc=%0d expected=%0d", acc, held);
+                $display("FAIL en=0 didn't hold: acc=%g expected=%g", fp32_to_real(acc), fp32_to_real(held));
                 errors = errors + 1;
             end else
-                $display("  acc held at %0d across 2 disabled cycles  OK", acc);
+                $display("  acc held at %g across 2 disabled cycles  OK", fp32_to_real(acc));
         end
 
         // ── test 4: async reset ───────────────────────────────────────────────
         $display("\n── test 4: async reset ──");
         rst_n = 0; #3;   // mid-cycle, not on edge
-        if (acc !== 0) begin
-            $display("FAIL async reset: acc=%0d expected=0", acc);
+        if (acc !== 32'h0000_0000) begin
+            $display("FAIL async reset: acc=%h expected=+0.0", acc);
             errors = errors + 1;
         end else
-            $display("  async reset mid-cycle, acc=%0d  OK", acc);
+            $display("  async reset mid-cycle, acc=%g  OK", fp32_to_real(acc));
         @(posedge clk); #1;
         rst_n = 1;
 

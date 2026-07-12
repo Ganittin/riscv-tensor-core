@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+`include "fp_test_utils.vh"
 // double-buffering integration test: two distinct tiles driven back-to-back
 // through the same start/dma_a_row/dma_b_row interface. Proves:
 //   1) both tiles' results are correct
@@ -39,10 +40,10 @@ module tensor_core_double_buffer_tb;
 
     integer A [0:15][0:15];
     integer B [0:15][0:15];
-    integer C_ref [0:15][0:15];
+    real    C_ref [0:15][0:15];
     integer A2 [0:15][0:15];
     integer B2 [0:15][0:15];
-    integer C2_ref [0:15][0:15];
+    real    C2_ref [0:15][0:15];
     integer i, j, k, errors;
     integer t_startA, t_doneA, t_doneB;
     reg [ACC_W-1:0] resultA_captured [0:15][0:15];
@@ -112,8 +113,8 @@ module tensor_core_double_buffer_tb;
             end
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1) begin
-                C_ref[i][j] = 0;
-                C2_ref[i][j] = 0;
+                C_ref[i][j] = 0.0;
+                C2_ref[i][j] = 0.0;
                 for (k = 0; k < K; k = k+1) begin
                     C_ref[i][j]  = C_ref[i][j]  + A[i][k]  * B[k][j];
                     C2_ref[i][j] = C2_ref[i][j] + A2[i][k] * B2[k][j];
@@ -131,12 +132,12 @@ module tensor_core_double_buffer_tb;
 
         for (k = 0; k < K; k = k+1) begin
             for (i = 0; i < ROWS; i = i+1) begin
-                dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
-                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(A[i][k]);
+                dma_a_row[i*DATA_W +: DATA_W] = real_to_fp16(A[i][k]);
+                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(A[i][k]));
             end
             for (j = 0; j < COLS; j = j+1) begin
-                dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
-                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(B[k][j]);
+                dma_b_row[j*DATA_W +: DATA_W] = real_to_fp16(B[k][j]);
+                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(B[k][j]));
             end
             dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = fletcher32_of(dma_b_row);
@@ -152,12 +153,12 @@ module tensor_core_double_buffer_tb;
 
         for (k = 0; k < K; k = k+1) begin
             for (i = 0; i < ROWS; i = i+1) begin
-                dma_a_row[i*DATA_W +: DATA_W] = A2[i][k];
-                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(A2[i][k]);
+                dma_a_row[i*DATA_W +: DATA_W] = real_to_fp16(A2[i][k]);
+                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(A2[i][k]));
             end
             for (j = 0; j < COLS; j = j+1) begin
-                dma_b_row[j*DATA_W +: DATA_W] = B2[k][j];
-                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(B2[k][j]);
+                dma_b_row[j*DATA_W +: DATA_W] = real_to_fp16(B2[k][j]);
+                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(B2[k][j]));
             end
             dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = fletcher32_of(dma_b_row);
@@ -204,14 +205,14 @@ module tensor_core_double_buffer_tb;
 
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1) begin
-                if (resultA_captured[i][j] !== C_ref[i][j]) begin
-                    $display("FAIL tile A C[%0d][%0d]=%0d expected=%0d",
-                             i, j, resultA_captured[i][j], C_ref[i][j]);
+                if (resultA_captured[i][j] !== real_to_fp32(C_ref[i][j])) begin
+                    $display("FAIL tile A C[%0d][%0d]=%g expected=%g",
+                             i, j, fp32_to_real(resultA_captured[i][j]), C_ref[i][j]);
                     errors = errors + 1;
                 end
-                if (get_c(i,j) !== C2_ref[i][j]) begin
-                    $display("FAIL tile B C[%0d][%0d]=%0d expected=%0d",
-                             i, j, get_c(i,j), C2_ref[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C2_ref[i][j])) begin
+                    $display("FAIL tile B C[%0d][%0d]=%g expected=%g",
+                             i, j, fp32_to_real(get_c(i,j)), C2_ref[i][j]);
                     errors = errors + 1;
                 end
             end

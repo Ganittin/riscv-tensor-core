@@ -1,8 +1,12 @@
 // ── 4×4 MAC array testbench ──────────────────────────────────────────────────
-// Computes C = A * B where A,B are 4×4 integer matrices.
+// Computes C = A * B where A,B are 4×4 fp16 matrices, C accumulates in fp32.
 // Drives the array one k-column at a time, verifies all 16 outputs.
+// All values are small integers -- exact in fp16, and fp32 accumulation of
+// them is exact too -- so bit-exact comparison against real_to_fp32(int) is
+// safe without worrying about rounding.
 
 `timescale 1ns/1ps
+`include "fp_test_utils.vh"
 
 module mac_array_tb;
 
@@ -36,7 +40,7 @@ module mac_array_tb;
     // B = [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]]  (identity → C = A)
     integer A [0:3][0:3];
     integer B [0:3][0:3];
-    integer C_ref [0:3][0:3];
+    real    C_ref [0:3][0:3];
     integer errors, i, j, k;
 
     initial begin
@@ -57,7 +61,7 @@ module mac_array_tb;
         // reference: C = A * B = A
         for (i = 0; i < 4; i = i+1)
             for (j = 0; j < 4; j = j+1) begin
-                C_ref[i][j] = 0;
+                C_ref[i][j] = 0.0;
                 for (k = 0; k < 4; k = k+1)
                     C_ref[i][j] = C_ref[i][j] + A[i][k] * B[k][j];
             end
@@ -72,12 +76,12 @@ module mac_array_tb;
 
         $display("\n── driving 4 k-steps ──");
         for (k = 0; k < 4; k = k+1) begin
-            // pack A column k: a_flat[i] = A[i][k]
+            // pack A column k: a_flat[i] = A[i][k]  (fp16-encoded)
             for (i = 0; i < 4; i = i+1)
-                a_flat[(i+1)*DATA_W-1 -: DATA_W] = A[i][k];
-            // pack B row k: b_flat[j] = B[k][j]
+                a_flat[(i+1)*DATA_W-1 -: DATA_W] = real_to_fp16(A[i][k]);
+            // pack B row k: b_flat[j] = B[k][j]  (fp16-encoded)
             for (j = 0; j < 4; j = j+1)
-                b_flat[(j+1)*DATA_W-1 -: DATA_W] = B[k][j];
+                b_flat[(j+1)*DATA_W-1 -: DATA_W] = real_to_fp16(B[k][j]);
 
             en = 1;
             @(posedge clk); #1;
@@ -89,12 +93,12 @@ module mac_array_tb;
         $display("\n── verifying C[i][j] ──");
         for (i = 0; i < 4; i = i+1)
             for (j = 0; j < 4; j = j+1) begin
-                if (get_acc(i,j) !== C_ref[i][j]) begin
-                    $display("FAIL C[%0d][%0d] = %0d, expected %0d",
-                             i, j, get_acc(i,j), C_ref[i][j]);
+                if (get_acc(i,j) !== real_to_fp32(C_ref[i][j])) begin
+                    $display("FAIL C[%0d][%0d] = %g, expected %g",
+                             i, j, fp32_to_real(get_acc(i,j)), C_ref[i][j]);
                     errors = errors + 1;
                 end else
-                    $display("  C[%0d][%0d] = %0d  OK", i, j, get_acc(i,j));
+                    $display("  C[%0d][%0d] = %g  OK", i, j, fp32_to_real(get_acc(i,j)));
             end
 
         // test tile boundary: clear and run second tile (A*2I)
@@ -106,27 +110,23 @@ module mac_array_tb;
 
         for (k = 0; k < 4; k = k+1) begin
             for (i = 0; i < 4; i = i+1)
-                a_flat[(i+1)*DATA_W-1 -: DATA_W] = A[i][k];
+                a_flat[(i+1)*DATA_W-1 -: DATA_W] = real_to_fp16(A[i][k]);
             for (j = 0; j < 4; j = j+1)
-                b_flat[(j+1)*DATA_W-1 -: DATA_W] = B[k][j];
+                b_flat[(j+1)*DATA_W-1 -: DATA_W] = real_to_fp16(B[k][j]);
             en = 1; @(posedge clk); #1;
         end
         en = 0;
 
         for (i = 0; i < 4; i = i+1)
             for (j = 0; j < 4; j = j+1) begin
-                integer ref2;
-                ref2 = (i == j) ? A[i][j]*2 : 0;
-                // full ref for 2I
-                begin
-                    integer rr; rr = 0;
-                    for (k = 0; k < 4; k = k+1)
-                        rr = rr + A[i][k] * ((k==j)?2:0);
-                    if (get_acc(i,j) !== rr) begin
-                        $display("FAIL tile2 C[%0d][%0d]=%0d expected=%0d",
-                                 i,j,get_acc(i,j),rr);
-                        errors = errors + 1;
-                    end
+                real rr;
+                rr = 0.0;
+                for (k = 0; k < 4; k = k+1)
+                    rr = rr + A[i][k] * ((k==j)?2:0);
+                if (get_acc(i,j) !== real_to_fp32(rr)) begin
+                    $display("FAIL tile2 C[%0d][%0d]=%g expected=%g",
+                             i,j,fp32_to_real(get_acc(i,j)),rr);
+                    errors = errors + 1;
                 end
             end
         $display("  tile 2 done");

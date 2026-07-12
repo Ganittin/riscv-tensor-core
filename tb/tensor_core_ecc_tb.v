@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+`include "fp_test_utils.vh"
 // ECC integration test: five tiles run back-to-back (single-buffered,
 // waiting for done between each), each exercising a different bit-error
 // pattern injected directly into the ECC-encoded DMA bus (not the checksum
@@ -53,8 +54,8 @@ module tensor_core_ecc_tb;
 
     integer A [0:15][0:15];
     integer B [0:15][0:15];
-    integer C_ref [0:15][0:15];    // full, uncorrupted reference
-    integer C_drop7 [0:15][0:15];  // column 7 zeroed (tile4, uncorrectable drop)
+    real    C_ref [0:15][0:15];    // full, uncorrupted reference
+    real    C_drop7 [0:15][0:15];  // column 7 zeroed (tile4, uncorrectable drop)
     integer i, j, k, errors;
     integer t_start1, t_done1, t_start2, t_done2, t_start3, t_done3;
     integer t_start4, t_done4, t_start5, t_done5;
@@ -112,12 +113,12 @@ module tensor_core_ecc_tb;
         input integer kk;
         begin
             for (i = 0; i < ROWS; i = i+1) begin
-                dma_a_row[i*DATA_W +: DATA_W] = A[i][kk];
-                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(A[i][kk]);
+                dma_a_row[i*DATA_W +: DATA_W] = real_to_fp16(A[i][kk]);
+                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(A[i][kk]));
             end
             for (j = 0; j < COLS; j = j+1) begin
-                dma_b_row[j*DATA_W +: DATA_W] = B[kk][j];
-                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(B[kk][j]);
+                dma_b_row[j*DATA_W +: DATA_W] = real_to_fp16(B[kk][j]);
+                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(B[kk][j]));
             end
             dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = fletcher32_of(dma_b_row);
@@ -138,7 +139,7 @@ module tensor_core_ecc_tb;
             end
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1) begin
-                C_ref[i][j]   = 0;
+                C_ref[i][j]   = 0.0;
                 for (k = 0; k < K; k = k+1)
                     C_ref[i][j] = C_ref[i][j] + A[i][k] * B[k][j];
                 // B is identity, so dropping k=7 just zeros column 7
@@ -165,9 +166,9 @@ module tensor_core_ecc_tb;
         ma1 = a_bad_mask; mb1 = b_bad_mask; ca1 = a_corrected_mask; cb1 = b_corrected_mask;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_ref[i][j]) begin
-                    $display("FAIL tile1 C[%0d][%0d]=%0d expected=%0d (clean)",
-                             i, j, get_c(i,j), C_ref[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_ref[i][j])) begin
+                    $display("FAIL tile1 C[%0d][%0d]=%g expected=%g (clean)",
+                             i, j, fp32_to_real(get_c(i,j)), C_ref[i][j]);
                     errors = errors + 1;
                 end
         if (ma1 !== 0 || mb1 !== 0 || ca1 !== 0 || cb1 !== 0) begin
@@ -193,9 +194,9 @@ module tensor_core_ecc_tb;
         ma2 = a_bad_mask; mb2 = b_bad_mask; ca2 = a_corrected_mask; cb2 = b_corrected_mask;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_ref[i][j]) begin
-                    $display("FAIL tile2 C[%0d][%0d]=%0d expected=%0d (A 1-bit flip, corrected)",
-                             i, j, get_c(i,j), C_ref[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_ref[i][j])) begin
+                    $display("FAIL tile2 C[%0d][%0d]=%g expected=%g (A 1-bit flip, corrected)",
+                             i, j, fp32_to_real(get_c(i,j)), C_ref[i][j]);
                     errors = errors + 1;
                 end
         if (ma2 !== 0) begin $display("FAIL tile2 a_bad_mask=%b expected=0 (corrected, not dropped)", ma2); errors=errors+1; end
@@ -220,9 +221,9 @@ module tensor_core_ecc_tb;
         ma3 = a_bad_mask; mb3 = b_bad_mask; ca3 = a_corrected_mask; cb3 = b_corrected_mask;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_ref[i][j]) begin
-                    $display("FAIL tile3 C[%0d][%0d]=%0d expected=%0d (B 1-bit flip, corrected)",
-                             i, j, get_c(i,j), C_ref[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_ref[i][j])) begin
+                    $display("FAIL tile3 C[%0d][%0d]=%g expected=%g (B 1-bit flip, corrected)",
+                             i, j, fp32_to_real(get_c(i,j)), C_ref[i][j]);
                     errors = errors + 1;
                 end
         if (ma3 !== 0) begin $display("FAIL tile3 a_bad_mask=%b expected=0", ma3); errors=errors+1; end
@@ -250,9 +251,9 @@ module tensor_core_ecc_tb;
         ma4 = a_bad_mask; mb4 = b_bad_mask; ca4 = a_corrected_mask; cb4 = b_corrected_mask;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_drop7[i][j]) begin
-                    $display("FAIL tile4 C[%0d][%0d]=%0d expected=%0d (A 2-bit flip, uncorrectable, dropped)",
-                             i, j, get_c(i,j), C_drop7[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_drop7[i][j])) begin
+                    $display("FAIL tile4 C[%0d][%0d]=%g expected=%g (A 2-bit flip, uncorrectable, dropped)",
+                             i, j, fp32_to_real(get_c(i,j)), C_drop7[i][j]);
                     errors = errors + 1;
                 end
         if (ma4 !== (16'h1 << 7)) begin $display("FAIL tile4 a_bad_mask=%b expected=%b", ma4, 16'h1<<7); errors=errors+1; end
@@ -282,9 +283,9 @@ module tensor_core_ecc_tb;
         ma5 = a_bad_mask; mb5 = b_bad_mask; ca5 = a_corrected_mask; cb5 = b_corrected_mask;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_ref[i][j]) begin
-                    $display("FAIL tile5 C[%0d][%0d]=%0d expected=%0d (2 separate 1-bit flips, both corrected)",
-                             i, j, get_c(i,j), C_ref[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_ref[i][j])) begin
+                    $display("FAIL tile5 C[%0d][%0d]=%g expected=%g (2 separate 1-bit flips, both corrected)",
+                             i, j, fp32_to_real(get_c(i,j)), C_ref[i][j]);
                     errors = errors + 1;
                 end
         if (ma5 !== 0) begin

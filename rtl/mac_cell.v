@@ -1,16 +1,15 @@
 // ── MAC cell ─────────────────────────────────────────────────────────────────
-// Single-cycle multiply, registered accumulate.
-// One clock: acc <= acc + (a * b)
-// clear resets acc to zero (use at tile boundary)
+// Single-cycle fp16 multiply, registered fp32 accumulate.
+// One clock: acc <= acc + fp32(a * b), both a and b IEEE 754 half-precision.
+// clear resets acc to +0.0 (use at tile boundary).
 //
-// widths:
-//   DATA_W  — input operand width (e.g. 16 for fp16, 8 for int8)
-//   ACC_W   — accumulator width  (must be >= 2*DATA_W to hold full product)
+// DATA_W=16 (fp16 operands), ACC_W=32 (fp32 accumulator) are the only
+// meaningful widths now — fp16_mul/fp32_add are fixed-format, not
+// parameterized over width, so this module is no longer generic over
+// int8/other data types the way the old integer version was.
 //
-// In a real tensor core:
-//   DATA_W=16  ACC_W=32  (fp16 inputs, fp32 accumulator)
-//   DATA_W=8   ACC_W=32  (int8 inputs, int32 accumulator)
-// We use integer arithmetic here so iverilog can simulate without FPU model.
+// fp16_mul is exact (see fp16_mul.v), so all rounding error in this cell
+// comes from the fp32 accumulate, same as real tensor-core hardware.
 
 module mac_cell #(
     parameter DATA_W = 16,
@@ -20,24 +19,26 @@ module mac_cell #(
     input  wire                rst_n,   // active-low async reset
     input  wire                clear,   // sync: zero the accumulator (tile boundary)
     input  wire                en,      // enable: accumulate this cycle
-    input  wire [DATA_W-1:0]   a,       // operand A (scalar broadcast row)
-    input  wire [DATA_W-1:0]   b,       // operand B (from scratchpad col)
-    output reg  [ACC_W-1:0]    acc      // running partial sum
+    input  wire [DATA_W-1:0]   a,       // operand A (scalar broadcast row), fp16
+    input  wire [DATA_W-1:0]   b,       // operand B (from scratchpad col), fp16
+    output reg  [ACC_W-1:0]    acc      // running partial sum, fp32
 );
 
-    // ── combinational multiply ────────────────────────────────────────────────
-    // Product is 2*DATA_W bits wide, zero-extended to ACC_W
-    wire [2*DATA_W-1:0] product;
-    assign product = a * b;   // synthesizes to a multiplier tree in ASIC/FPGA
+    // ── combinational fp16 multiply, fp32 accumulate ──────────────────────────
+    wire [ACC_W-1:0] product;
+    wire [ACC_W-1:0] acc_next;
+
+    fp16_mul u_mul (.a(a), .b(b), .result(product));
+    fp32_add u_add (.a(acc), .b(product), .result(acc_next));
 
     // ── registered accumulate ─────────────────────────────────────────────────
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n)
             acc <= {ACC_W{1'b0}};
         else if (clear)
-            acc <= {ACC_W{1'b0}};        // tile boundary: reset before new tile
+            acc <= {ACC_W{1'b0}};        // tile boundary: reset before new tile (+0.0)
         else if (en)
-            acc <= acc + {{(ACC_W-2*DATA_W){1'b0}}, product};
+            acc <= acc_next;
     end
 
 endmodule

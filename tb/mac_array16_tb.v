@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+`include "fp_test_utils.vh"
 
 module mac_array16_tb;
     parameter ROWS   = 16;
@@ -22,7 +23,7 @@ module mac_array16_tb;
 
     integer A [0:15][0:15];
     integer B [0:15][0:15];
-    integer C_ref [0:15][0:15];
+    real    C_ref [0:15][0:15];
     integer i, j, k, errors, total_macs;
 
     function [ACC_W-1:0] get_acc;
@@ -42,7 +43,7 @@ module mac_array16_tb;
 
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1) begin
-                C_ref[i][j] = 0;
+                C_ref[i][j] = 0.0;
                 for (k = 0; k < K; k = k+1)
                     C_ref[i][j] = C_ref[i][j] + A[i][k] * B[k][j];
             end
@@ -55,9 +56,9 @@ module mac_array16_tb;
         // drive K steps — 256 MACs fire every cycle
         for (k = 0; k < K; k = k+1) begin
             for (i = 0; i < 16; i = i+1)
-                a_flat[i*DATA_W +: DATA_W] = A[i][k];
+                a_flat[i*DATA_W +: DATA_W] = real_to_fp16(A[i][k]);
             for (j = 0; j < 16; j = j+1)
-                b_flat[j*DATA_W +: DATA_W] = B[k][j];
+                b_flat[j*DATA_W +: DATA_W] = real_to_fp16(B[k][j]);
             en = 1; @(posedge clk); #1;
             total_macs = total_macs + 256;
         end
@@ -66,9 +67,9 @@ module mac_array16_tb;
         // verify all 256
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_acc(i,j) !== C_ref[i][j]) begin
-                    $display("FAIL C[%0d][%0d]=%0d expected=%0d",
-                             i,j,get_acc(i,j),C_ref[i][j]);
+                if (get_acc(i,j) !== real_to_fp32(C_ref[i][j])) begin
+                    $display("FAIL C[%0d][%0d]=%g expected=%g",
+                             i,j,fp32_to_real(get_acc(i,j)),C_ref[i][j]);
                     errors = errors + 1;
                 end
 

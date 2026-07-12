@@ -20,7 +20,9 @@ RVV assembly (vfmacc.vf)
 
 |file|what it is|
 |-|-|
-|`mac\_cell.v`|single MAC atom — registered accumulate, async reset, sync clear, en gate|
+|`fp16\_mul.v`|combinational fp16 × fp16 → fp32 multiplier, full IEEE 754 half-precision (zero/subnormal/inf/NaN) — exact, no rounding needed (an 11×11-bit significand product always fits fp32's 23-bit mantissa)|
+|`fp32\_add.v`|combinational fp32 + fp32 → fp32 adder, round-to-nearest-even, full subnormal support both directions, full specials|
+|`mac\_cell.v`|single MAC atom — `fp16\_mul` + `fp32\_add`, registered accumulate, async reset, sync clear, en gate|
 |`mac\_array16.v`|16×16 array of mac\_cell — 256 parallel MACs, generate/genvar stencil|
 |`mac\_array16\_expanded.v`|fully elaborated version — 2075 lines, 8192 flip-flops, 256 multiplier trees|
 |`fletcher32.v`|combinational Fletcher-32 checksum over one strip (A or B) — same algorithm as `sw/matmul\_checked.c`, instantiated twice in `tensor\_core.v`|
@@ -33,8 +35,10 @@ RVV assembly (vfmacc.vf)
 
 |file|tests|
 |-|-|
-|`mac\_cell\_tb.v`|accumulation, tile clear, en hold, async reset|
-|`mac\_array16\_tb.v`|16×16 matmul, A*I=A, A*2I=2A, tile boundary|
+|`fp16\_mul\_tb.v`|normal×normal, zero (all sign combos), infinity (incl. 0×inf invalid), NaN payload propagation (both operands, sign kept), subnormal×normal, subnormal×subnormal|
+|`fp32\_add\_tb.v`|normal add/subtract, zero (all sign combos incl. cancellation forcing +0), infinity/NaN, catastrophic cancellation (deep renormalize shift), round-to-nearest-even non-tie (both directions) and exact-tie (both parities, independently derived from the IEEE definition, not traced from the RTL), subnormal (exact sum, graduation to smallest normal), overflow to infinity|
+|`mac\_cell\_tb.v`|accumulation, tile clear, en hold, async reset — fp16/fp32 vectors|
+|`mac\_array16\_tb.v`|16×16 matmul, A*I=A, A*2I=2A, tile boundary — fp16/fp32 vectors|
 |`scratchpad\_tb.v`|DMA fill all K slices, MAC read each slice, bandwidth, A/B-strip validity readback|
 |`fsm\_tb.v`|full state sequence, cycle-accurate trace|
 |`fletcher32\_tb.v`|known row → known checksum, single-bit corruption changes it|
@@ -62,16 +66,19 @@ riscv64-linux-gnu-gcc -march=rv64gcv -mabi=lp64d -O2 -o matmul\_bench3 matmul\_b
 qemu-riscv64 -cpu rv64,v=true,vlen=256 -L /usr/riscv64-linux-gnu ./matmul\_bench3
 
 # RTL simulation (needs iverilog)
-iverilog -g2012 -o mac\_cell\_sim mac\_cell.v mac\_cell\_tb.v \&\& vvp mac\_cell\_sim
-iverilog -g2012 -o mac16\_sim mac\_cell.v mac\_array16.v mac\_array16\_tb.v \&\& vvp mac16\_sim
+# testbenches that `include "fp_test_utils.vh" need -I tb on the iverilog command
+iverilog -g2012 -o fp16\_mul\_sim fp16\_mul.v fp16\_mul\_tb.v -I tb \&\& vvp fp16\_mul\_sim
+iverilog -g2012 -o fp32\_add\_sim fp32\_add.v fp32\_add\_tb.v -I tb \&\& vvp fp32\_add\_sim
+iverilog -g2012 -o mac\_cell\_sim fp16\_mul.v fp32\_add.v mac\_cell.v mac\_cell\_tb.v -I tb \&\& vvp mac\_cell\_sim
+iverilog -g2012 -o mac16\_sim fp16\_mul.v fp32\_add.v mac\_cell.v mac\_array16.v mac\_array16\_tb.v -I tb \&\& vvp mac16\_sim
 iverilog -g2012 -o scratch\_sim scratchpad.v scratchpad\_tb.v \&\& vvp scratch\_sim
 iverilog -g2012 -o fsm\_sim fsm.v fsm\_tb.v \&\& vvp fsm\_sim
 iverilog -g2012 -o fletcher32\_sim fletcher32.v fletcher32\_tb.v \&\& vvp fletcher32\_sim
 iverilog -g2012 -o ecc\_secded\_sim ecc\_secded.v ecc\_secded\_tb.v \&\& vvp ecc\_secded\_sim
-iverilog -g2012 -o tensor\_core\_sim ecc\_secded.v fletcher32.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_tb.v \&\& vvp tensor\_core\_sim
-iverilog -g2012 -o double\_buffer\_sim ecc\_secded.v fletcher32.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_double\_buffer\_tb.v \&\& vvp double\_buffer\_sim
-iverilog -g2012 -o checksum\_sim ecc\_secded.v fletcher32.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_checksum\_tb.v \&\& vvp checksum\_sim
-iverilog -g2012 -o ecc\_int\_sim ecc\_secded.v fletcher32.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_ecc\_tb.v \&\& vvp ecc\_int\_sim
+iverilog -g2012 -o tensor\_core\_sim ecc\_secded.v fletcher32.v fp16\_mul.v fp32\_add.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_tb.v -I tb \&\& vvp tensor\_core\_sim
+iverilog -g2012 -o double\_buffer\_sim ecc\_secded.v fletcher32.v fp16\_mul.v fp32\_add.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_double\_buffer\_tb.v -I tb \&\& vvp double\_buffer\_sim
+iverilog -g2012 -o checksum\_sim ecc\_secded.v fletcher32.v fp16\_mul.v fp32\_add.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_checksum\_tb.v -I tb \&\& vvp checksum\_sim
+iverilog -g2012 -o ecc\_int\_sim ecc\_secded.v fletcher32.v fp16\_mul.v fp32\_add.v mac\_cell.v mac\_array16.v scratchpad.v fsm.v tensor\_core.v tensor\_core\_ecc\_tb.v -I tb \&\& vvp ecc\_int\_sim
 ```
 
 ## Known issues / next
@@ -152,8 +159,34 @@ overall-parity-bit flip, two-bit flip) and `tensor_core_ecc_tb.v` (five
 tiles, including the two-different-elements case that proves the
 per-element-granularity decision). Adds zero cycles of latency — ECC decode
 is purely combinational, ahead of the checksum comparison in the same cycle.
-* **FP16 multiplier** — replace integer `a\*b` with IEEE 754 half-precision:
-exponent alignment, mantissa Wallace tree, normalize, round. Weeks of RTL.
+* ~~**FP16 multiplier**~~ — done: integer `a\*b`/`acc+product` in `mac\_cell.v`
+replaced with `fp16\_mul.v` (fp16×fp16→fp32) + `fp32\_add.v` (fp32+fp32→fp32),
+both combinational, same single-cycle interface — no FSM/timing changes
+anywhere else in `tensor\_core.v`, since scratchpad/fletcher32/ecc\_secded all
+already treated `DATA_W`-wide data as opaque bits, not integers. Full IEEE 754
+half-precision, not a simplified subset: the multiply turns out to be
+*exact* (an 11×11-bit significand product always fits fp32's 23-bit mantissa,
+and fp16's widest possible exponent range sits well inside fp32's), so all
+rounding lives in the adder — round-to-nearest-even, correct subnormal
+support on both inputs and the result (gradual underflow), full NaN-payload
+propagation and inf/zero special-casing. Two real bugs found and fixed during
+development, both in `fp32\_add.v`: (1) a leading-one bit-scanner used its
+"not found yet" sentinel value at the exact index that also happens to be the
+legitimate carry-out bit position, so a genuine carry-out got silently
+clobbered by the next lower set bit — fixed with an explicit `found` flag
+instead of an overloaded sentinel; (2) the special-case priority order had
+`exact_zero` (computed from the general datapath, which decodes every operand
+"as if normal" regardless of class) checked *before* the NaN/inf checks, so
+`+inf + -inf` coincidentally summed to zero in that bogus arithmetic and
+returned `+0` instead of the required NaN — fixed by moving NaN/inf checks
+first. Verified via `fp16\_mul\_tb.v` and `fp32\_add\_tb.v` (expected values for
+the fp32 adder's rounding-tie tests are derived directly from the IEEE 754
+nearest-representable-neighbor definition, independently of the RTL's own
+bit manipulation, so a conceptual mistake in the adder couldn't just be
+repeated in its own "expected" value), then end-to-end through every
+existing integration testbench with fp16-encoded vectors — zero cycle-count
+regressions anywhere (fp16\_mul/fp32\_add are purely combinational, same as
+the integer path they replaced).
 * **Scale to 16×16×16** — outer tile loop in FSM, multiple C tiles.
 
 ## Principles

@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+`include "fp_test_utils.vh"
 // checksum integration test: six tiles run back-to-back (single-buffered,
 // waiting for done between each), each with a different corruption pattern.
 // B=identity throughout, so dropping any one k-term always zeros exactly one
@@ -55,12 +56,12 @@ module tensor_core_checksum_tb;
 
     integer A [0:15][0:15];
     integer B [0:15][0:15];
-    integer C_ref [0:15][0:15];      // full, uncorrupted reference
-    integer C_drop5 [0:15][0:15];    // column 5 zeroed   (tile1)
-    integer C_drop8 [0:15][0:15];    // column 8 zeroed   (tile2)
-    integer C_drop10 [0:15][0:15];   // column 10 zeroed  (tile3)
-    integer C_drop3_12 [0:15][0:15]; // columns 3 AND 12 zeroed (tile5)
-    integer C_drop15 [0:15][0:15];   // column 15 zeroed  (tile6)
+    real    C_ref [0:15][0:15];      // full, uncorrupted reference
+    real    C_drop5 [0:15][0:15];    // column 5 zeroed   (tile1)
+    real    C_drop8 [0:15][0:15];    // column 8 zeroed   (tile2)
+    real    C_drop10 [0:15][0:15];   // column 10 zeroed  (tile3)
+    real    C_drop3_12 [0:15][0:15]; // columns 3 AND 12 zeroed (tile5)
+    real    C_drop15 [0:15][0:15];   // column 15 zeroed  (tile6)
     integer i, j, k, errors;
     integer t_start1, t_done1, t_start2, t_done2, t_start3, t_done3;
     integer t_start4, t_done4, t_start5, t_done5, t_start6, t_done6;
@@ -136,7 +137,7 @@ module tensor_core_checksum_tb;
             end
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1) begin
-                C_ref[i][j] = 0;
+                C_ref[i][j] = 0.0;
                 for (k = 0; k < K; k = k+1)
                     C_ref[i][j] = C_ref[i][j] + A[i][k] * B[k][j];
                 // B is identity, so A[i][BAD_K]*B[BAD_K][j] is only nonzero
@@ -160,12 +161,12 @@ module tensor_core_checksum_tb;
 
         for (k = 0; k < K; k = k+1) begin
             for (i = 0; i < ROWS; i = i+1) begin
-                dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
-                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(A[i][k]);
+                dma_a_row[i*DATA_W +: DATA_W] = real_to_fp16(A[i][k]);
+                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(A[i][k]));
             end
             for (j = 0; j < COLS; j = j+1) begin
-                dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
-                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(B[k][j]);
+                dma_b_row[j*DATA_W +: DATA_W] = real_to_fp16(B[k][j]);
+                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(B[k][j]));
             end
             dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = (k == 5) ? (fletcher32_of(dma_b_row) ^ 32'h1) : fletcher32_of(dma_b_row);
@@ -177,9 +178,9 @@ module tensor_core_checksum_tb;
         ma1 = a_bad_mask; mb1 = b_bad_mask;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_drop5[i][j]) begin
-                    $display("FAIL tile1 C[%0d][%0d]=%0d expected=%0d (B bad k=5)",
-                             i, j, get_c(i,j), C_drop5[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_drop5[i][j])) begin
+                    $display("FAIL tile1 C[%0d][%0d]=%g expected=%g (B bad k=5)",
+                             i, j, fp32_to_real(get_c(i,j)), C_drop5[i][j]);
                     errors = errors + 1;
                 end
         if (ma1 !== 0) begin $display("FAIL tile1 a_bad_mask=%b expected=0", ma1); errors=errors+1; end
@@ -193,12 +194,12 @@ module tensor_core_checksum_tb;
 
         for (k = 0; k < K; k = k+1) begin
             for (i = 0; i < ROWS; i = i+1) begin
-                dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
-                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(A[i][k]);
+                dma_a_row[i*DATA_W +: DATA_W] = real_to_fp16(A[i][k]);
+                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(A[i][k]));
             end
             for (j = 0; j < COLS; j = j+1) begin
-                dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
-                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(B[k][j]);
+                dma_b_row[j*DATA_W +: DATA_W] = real_to_fp16(B[k][j]);
+                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(B[k][j]));
             end
             dma_a_checksum = (k == 8) ? (fletcher32_of(dma_a_row) ^ 32'h1) : fletcher32_of(dma_a_row);
             dma_b_checksum = fletcher32_of(dma_b_row);
@@ -210,9 +211,9 @@ module tensor_core_checksum_tb;
         ma2 = a_bad_mask; mb2 = b_bad_mask;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_drop8[i][j]) begin
-                    $display("FAIL tile2 C[%0d][%0d]=%0d expected=%0d (A bad k=8)",
-                             i, j, get_c(i,j), C_drop8[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_drop8[i][j])) begin
+                    $display("FAIL tile2 C[%0d][%0d]=%g expected=%g (A bad k=8)",
+                             i, j, fp32_to_real(get_c(i,j)), C_drop8[i][j]);
                     errors = errors + 1;
                 end
         if (ma2 !== (16'h1 << 8)) begin $display("FAIL tile2 a_bad_mask=%b expected=%b", ma2, 16'h1<<8); errors=errors+1; end
@@ -226,12 +227,12 @@ module tensor_core_checksum_tb;
 
         for (k = 0; k < K; k = k+1) begin
             for (i = 0; i < ROWS; i = i+1) begin
-                dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
-                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(A[i][k]);
+                dma_a_row[i*DATA_W +: DATA_W] = real_to_fp16(A[i][k]);
+                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(A[i][k]));
             end
             for (j = 0; j < COLS; j = j+1) begin
-                dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
-                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(B[k][j]);
+                dma_b_row[j*DATA_W +: DATA_W] = real_to_fp16(B[k][j]);
+                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(B[k][j]));
             end
             dma_a_checksum = (k == 10) ? (fletcher32_of(dma_a_row) ^ 32'h1) : fletcher32_of(dma_a_row);
             dma_b_checksum = (k == 10) ? (fletcher32_of(dma_b_row) ^ 32'h1) : fletcher32_of(dma_b_row);
@@ -243,9 +244,9 @@ module tensor_core_checksum_tb;
         ma3 = a_bad_mask; mb3 = b_bad_mask;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_drop10[i][j]) begin
-                    $display("FAIL tile3 C[%0d][%0d]=%0d expected=%0d (A+B both bad k=10, dropped once)",
-                             i, j, get_c(i,j), C_drop10[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_drop10[i][j])) begin
+                    $display("FAIL tile3 C[%0d][%0d]=%g expected=%g (A+B both bad k=10, dropped once)",
+                             i, j, fp32_to_real(get_c(i,j)), C_drop10[i][j]);
                     errors = errors + 1;
                 end
         if (ma3 !== (16'h1 << 10)) begin $display("FAIL tile3 a_bad_mask=%b expected=%b", ma3, 16'h1<<10); errors=errors+1; end
@@ -264,12 +265,12 @@ module tensor_core_checksum_tb;
 
         for (k = 0; k < K; k = k+1) begin
             for (i = 0; i < ROWS; i = i+1) begin
-                dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
-                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(A[i][k]);
+                dma_a_row[i*DATA_W +: DATA_W] = real_to_fp16(A[i][k]);
+                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(A[i][k]));
             end
             for (j = 0; j < COLS; j = j+1) begin
-                dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
-                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(B[k][j]);
+                dma_b_row[j*DATA_W +: DATA_W] = real_to_fp16(B[k][j]);
+                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(B[k][j]));
             end
             dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = fletcher32_of(dma_b_row);
@@ -280,8 +281,8 @@ module tensor_core_checksum_tb;
         t_done4 = cyc;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_ref[i][j]) begin
-                    $display("FAIL tile4 C[%0d][%0d]=%0d expected=%0d", i, j, get_c(i,j), C_ref[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_ref[i][j])) begin
+                    $display("FAIL tile4 C[%0d][%0d]=%g expected=%g", i, j, fp32_to_real(get_c(i,j)), C_ref[i][j]);
                     errors = errors + 1;
                 end
         ma4 = a_bad_mask; mb4 = b_bad_mask;
@@ -297,12 +298,12 @@ module tensor_core_checksum_tb;
 
         for (k = 0; k < K; k = k+1) begin
             for (i = 0; i < ROWS; i = i+1) begin
-                dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
-                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(A[i][k]);
+                dma_a_row[i*DATA_W +: DATA_W] = real_to_fp16(A[i][k]);
+                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(A[i][k]));
             end
             for (j = 0; j < COLS; j = j+1) begin
-                dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
-                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(B[k][j]);
+                dma_b_row[j*DATA_W +: DATA_W] = real_to_fp16(B[k][j]);
+                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(B[k][j]));
             end
             dma_a_checksum = (k == 3)  ? (fletcher32_of(dma_a_row) ^ 32'h1) : fletcher32_of(dma_a_row);
             dma_b_checksum = (k == 12) ? (fletcher32_of(dma_b_row) ^ 32'h1) : fletcher32_of(dma_b_row);
@@ -314,9 +315,9 @@ module tensor_core_checksum_tb;
         ma5 = a_bad_mask; mb5 = b_bad_mask;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_drop3_12[i][j]) begin
-                    $display("FAIL tile5 C[%0d][%0d]=%0d expected=%0d (A bad k=3, B bad k=12)",
-                             i, j, get_c(i,j), C_drop3_12[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_drop3_12[i][j])) begin
+                    $display("FAIL tile5 C[%0d][%0d]=%g expected=%g (A bad k=3, B bad k=12)",
+                             i, j, fp32_to_real(get_c(i,j)), C_drop3_12[i][j]);
                     errors = errors + 1;
                 end
         if (ma5 !== (16'h1 << 3)) begin $display("FAIL tile5 a_bad_mask=%b expected=%b", ma5, 16'h1<<3); errors=errors+1; end
@@ -337,12 +338,12 @@ module tensor_core_checksum_tb;
 
         for (k = 0; k < K; k = k+1) begin
             for (i = 0; i < ROWS; i = i+1) begin
-                dma_a_row[i*DATA_W +: DATA_W] = A[i][k];
-                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(A[i][k]);
+                dma_a_row[i*DATA_W +: DATA_W] = real_to_fp16(A[i][k]);
+                dma_a_row_enc[i*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(A[i][k]));
             end
             for (j = 0; j < COLS; j = j+1) begin
-                dma_b_row[j*DATA_W +: DATA_W] = B[k][j];
-                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(B[k][j]);
+                dma_b_row[j*DATA_W +: DATA_W] = real_to_fp16(B[k][j]);
+                dma_b_row_enc[j*CODE_W +: CODE_W] = ecc_encode_of(real_to_fp16(B[k][j]));
             end
             dma_a_checksum = fletcher32_of(dma_a_row);
             dma_b_checksum = (k == 15) ? (fletcher32_of(dma_b_row) ^ 32'h1) : fletcher32_of(dma_b_row);
@@ -354,9 +355,9 @@ module tensor_core_checksum_tb;
         ma6 = a_bad_mask; mb6 = b_bad_mask;
         for (i = 0; i < 16; i = i+1)
             for (j = 0; j < 16; j = j+1)
-                if (get_c(i,j) !== C_drop15[i][j]) begin
-                    $display("FAIL tile6 C[%0d][%0d]=%0d expected=%0d (B bad k=15, last k)",
-                             i, j, get_c(i,j), C_drop15[i][j]);
+                if (get_c(i,j) !== real_to_fp32(C_drop15[i][j])) begin
+                    $display("FAIL tile6 C[%0d][%0d]=%g expected=%g (B bad k=15, last k)",
+                             i, j, fp32_to_real(get_c(i,j)), C_drop15[i][j]);
                     errors = errors + 1;
                 end
         if (ma6 !== 0) begin $display("FAIL tile6 a_bad_mask=%b expected=0", ma6); errors=errors+1; end
