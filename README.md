@@ -23,6 +23,7 @@ RVV assembly (vfmacc.vf)
 |`fp16_mul.v`|combinational fp16 × fp16 → fp32 multiplier, full IEEE 754 half-precision (zero/subnormal/inf/NaN) — exact, no rounding needed (an 11×11-bit significand product always fits fp32's 23-bit mantissa)|
 |`fp32_add.v`|combinational fp32 + fp32 → fp32 adder, round-to-nearest-even, full subnormal support both directions, full specials|
 |`mac_cell.v`|single MAC atom — `fp16_mul` + `fp32_add`, registered accumulate, async reset, sync clear, en gate|
+|`mac_array.v`|parameterized ROWS×COLS array of mac_cell (default 4×4) — smaller stepping stone to `mac_array16.v`|
 |`mac_array16.v`|16×16 array of mac_cell — 256 parallel MACs, generate/genvar stencil|
 |`mac_array16_expanded.v`|fully elaborated version — 2075 lines, 8192 flip-flops, 256 multiplier trees (generated artifact, gitignored — not checked in)|
 |`fletcher32.v`|combinational Fletcher-32 checksum over one strip (A or B) — same algorithm as `sw/matmul_checked.c`, instantiated twice in `tensor_core.v`|
@@ -38,9 +39,10 @@ RVV assembly (vfmacc.vf)
 |`fp16_mul_tb.v`|normal×normal, zero (all sign combos), infinity (incl. 0×inf invalid), NaN payload propagation (both operands, sign kept), subnormal×normal, subnormal×subnormal|
 |`fp32_add_tb.v`|normal add/subtract, zero (all sign combos incl. cancellation forcing +0), infinity/NaN, catastrophic cancellation (deep renormalize shift), round-to-nearest-even non-tie (both directions) and exact-tie (both parities, independently derived from the IEEE definition, not traced from the RTL), subnormal (exact sum, graduation to smallest normal), overflow to infinity|
 |`mac_cell_tb.v`|accumulation, tile clear, en hold, async reset — fp16/fp32 vectors|
-|`mac_array16_tb.v`|16×16 matmul, A*I=A, A*2I=2A, tile boundary — fp16/fp32 vectors|
+|`mac_array_tb.v`|4×4 array: 4 k-step matmul checked per cell, then a second tile (`A*2I`) after clear — fp16/fp32 vectors|
+|`mac_array16_tb.v`|16×16 matmul, `A*I=A`, `A*2I=2A`, tile boundary — fp16/fp32 vectors|
 |`scratchpad_tb.v`|DMA fill all K slices, MAC read each slice, bandwidth, A/B-strip validity readback|
-|`fsm_tb.v`|full state sequence, cycle-accurate trace|
+|`fsm_tb.v`|self-checking: asserts the compute state sequence (IDLE→CLEAR→PRIME→COMPUTE→DRAIN→DONE→IDLE), exactly K contiguous accumulate pulses, K loader writes with `dma_k` in order, clear/drain/done ordering and the `load_ready` handshake; prints a cycle-accurate trace|
 |`fletcher32_tb.v`|known row → known checksum, single-bit corruption changes it|
 |`ecc_secded_tb.v`|known word → clean decode, single-bit flip on a data position (corrected), single-bit flip on a parity position (corrected), single-bit flip on the overall-parity bit itself (corrected, data unaffected), two-bit flip (uncorrectable)|
 |`tensor_core_tb.v`|integration: FSM + scratchpad + mac_array16 + drain, driven through the real DMA interface end-to-end|
