@@ -24,7 +24,7 @@ RVV assembly (vfmacc.vf)
 |`fp32_add.v`|combinational fp32 + fp32 → fp32 adder, round-to-nearest-even, full subnormal support both directions, full specials|
 |`mac_cell.v`|single MAC atom — `fp16_mul` + `fp32_add`, registered accumulate, async reset, sync clear, en gate|
 |`mac_array16.v`|16×16 array of mac_cell — 256 parallel MACs, generate/genvar stencil|
-|`mac_array16_expanded.v`|fully elaborated version — 2075 lines, 8192 flip-flops, 256 multiplier trees|
+|`mac_array16_expanded.v`|fully elaborated version — 2075 lines, 8192 flip-flops, 256 multiplier trees (generated artifact, gitignored — not checked in)|
 |`fletcher32.v`|combinational Fletcher-32 checksum over one strip (A or B) — same algorithm as `sw/matmul_checked.c`, instantiated twice in `tensor_core.v`|
 |`ecc_secded.v`|extended-Hamming SECDED word decoder (`ecc_decode_word`) + per-element row wrapper (`ecc_decode_row`, generate/genvar over 16 lanes like `mac_array16.v`) — corrects single-bit DMA flips before `fletcher32`/`scratchpad` ever see the data, instantiated twice (A, B) in `tensor_core.v`|
 |`scratchpad.v`|double-buffered dual-port SRAM — 2*K-deep banks (wr_buf/rd_buf select) + per-slot A/B-strip validity, DMA write port + registered MAC read port|

@@ -15,7 +15,7 @@ scratch_sim
 fsm_sim
 
 # generated / expanded
-mac_array16_expanded.v
+mac_array16_expanded.v*
 
 # object files
 *.o
