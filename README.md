@@ -35,7 +35,7 @@ RVV assembly (vfmacc.vf)
 |`mac_array.v`|parameterized ROWS×COLS array of mac_cell (default 4×4) — smaller stepping stone to `mac_array16.v`|
 |`mac_array16.v`|16×16 array of mac_cell — 256 parallel MACs, generate/genvar stencil|
 |`mac_array16_expanded.v`|fully elaborated version — 2075 lines, 8192 flip-flops, 256 multiplier trees (generated artifact, gitignored — not checked in)|
-|`fletcher32.v`|combinational Fletcher-32 checksum over one strip (A or B) — same algorithm as `sw/matmul_checked.c`, instantiated twice in `tensor_core.v`|
+|`fletcher32.v`|combinational Fletcher-32 checksum over one strip (A or B) — bit-identical to `sw/matmul_checked.c`, but computed as two end-around-carry adder trees (no `%`, no running-sum chain), instantiated twice in `tensor_core.v`|
 |`ecc_secded.v`|extended-Hamming SECDED word decoder (`ecc_decode_word`) + per-element row wrapper (`ecc_decode_row`, generate/genvar over 16 lanes like `mac_array16.v`) — corrects single-bit DMA flips before `fletcher32`/`scratchpad` ever see the data, instantiated twice (A, B) in `tensor_core.v`|
 |`scratchpad.v`|double-buffered dual-port SRAM — 2*K-deep banks (wr_buf/rd_buf select) + per-slot A/B-strip validity, DMA write port + registered MAC read port|
 |`fsm.v`|control FSM — independent loader (LOAD into shadow bank, drops corrupt A/B-strips, records which k's as a_bad_mask/b_bad_mask, and which k's ECC silently fixed as a_corrected_mask/b_corrected_mask) + compute (CLEAR→PRIME→COMPUTE→DRAIN→DONE) blocks, synced by a shadow_valid/consume handshake; one `start` runs a whole M×N×K job — the loader requests each K-chunk itself (`dma_req` + `ld_m`/`ld_n`/`ld_k`), compute skips `clear` between a C tile's K-chunks|
@@ -52,7 +52,7 @@ RVV assembly (vfmacc.vf)
 |`mac_array16_tb.v`|16×16 matmul, `A*I=A`, `A*2I=2A`, tile boundary — fp16/fp32 vectors|
 |`scratchpad_tb.v`|DMA fill all K slices, MAC read each slice, bandwidth, A/B-strip validity readback|
 |`fsm_tb.v`|self-checking: asserts the compute state sequence (IDLE→CLEAR→PRIME→COMPUTE→DRAIN→DONE→IDLE), exactly K contiguous accumulate pulses, K loader writes with `dma_k` in order, clear/drain/done ordering and the `load_ready` handshake; prints a cycle-accurate trace|
-|`fletcher32_tb.v`|known row → known checksum, single-bit corruption changes it|
+|`fletcher32_tb.v`|known row → known checksum, single-bit corruption changes it, ones'-complement "negative zero" edge cases (all-`0xFFFF` row, s0 wrapping to exactly 65535, carry-heavy row), and 20000 random rows (biased toward `0x0000`/`0xFFFF`/`0xFFFE`/`0x0001`) against the `% 65535` reference|
 |`ecc_secded_tb.v`|known word → clean decode, single-bit flip on a data position (corrected), single-bit flip on a parity position (corrected), single-bit flip on the overall-parity bit itself (corrected, data unaffected), two-bit flip (uncorrectable)|
 |`tensor_core_tb.v`|integration: FSM + scratchpad + mac_array16 + drain, driven through the real DMA interface end-to-end|
 |`tensor_core_double_buffer_tb.v`|two tiles back-to-back via `load_ready`: correctness of both results, measured done-to-done latency proving tile B's LOAD overlapped tile A's compute, and a negative case confirming a premature 3rd `start` is dropped|
@@ -233,7 +233,25 @@ accepting a mid-job `start` each make it fail.
 utilization): the loader's K+1 settle cycle and the shadow handshake
 aren't hidden. Overlapping the next chunk's LOAD start with the current
 one's tail would close most of the gap.
-* **FPGA synthesis** — not yet closed.
+* **FPGA synthesis** — first pass done (Yosys + nextpnr, Lattice ECP5-85k,
+each block between registers): `fp16_mul` 56 MHz, `fp32_add` 19.5 MHz,
+`mac_cell` 18.2 MHz — the fp32 accumulate loop is the critical path. The
+full 16×16 array (~420k ECP5 LUTs, 256 multipliers) doesn't fit an ECP5-85k
+(84k LUTs, 156 multipliers); on Xilinx it's ~320k LUTs. Next: decide the
+accumulator scheme (interleaved partial sums vs wide fixed-point
+accumulate) so the MAC can be pipelined, then pick an array size and part.
+* ~~**Fletcher-32 timing**~~ — done: the original `% 65535` loop unrolled
+into 32 chained 32-bit dividers per instance (118 LUT6 levels; a single
+instance was too big to place and route). Since 2^16 ≡ 1 (mod 65535), a
+16-bit end-around-carry add *is* addition mod 65535 — but that alone only
+reached 111 levels, because the real problem was the running-sum chain,
+not the modulo. Rewritten as s0 = Σ wᵢ and s1 = Σ (16−i)·wᵢ, with each
+constant multiply a set of 16-bit rotates (again 2^16 ≡ 1), so both are
+adder trees: 49 levels, 27.9 MHz placed and routed on ECP5 — no longer on
+the critical path. Ones'-complement's second zero (`0xFFFF`) is folded to 0
+at the output, so the checksum is still bit-identical to the software
+reference; `fletcher32_tb.v` now targets exactly that case plus 20000
+biased random rows.
 
 ## Principles
 
