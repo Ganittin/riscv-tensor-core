@@ -65,20 +65,26 @@ RVV assembly (vfmacc.vf)
 riscv64-linux-gnu-gcc -march=rv64gcv -mabi=lp64d -O2 -o matmul_bench3 sw/bench/matmul_bench3.c -lm
 qemu-riscv64 -cpu rv64,v=true,vlen=256 -L /usr/riscv64-linux-gnu ./matmul_bench3
 
-# RTL simulation (needs iverilog)
-# testbenches that `include "fp_test_utils.vh" need -I tb on the iverilog command
-iverilog -g2012 -o fp16_mul_sim fp16_mul.v fp16_mul_tb.v -I tb && vvp fp16_mul_sim
-iverilog -g2012 -o fp32_add_sim fp32_add.v fp32_add_tb.v -I tb && vvp fp32_add_sim
-iverilog -g2012 -o mac_cell_sim fp16_mul.v fp32_add.v mac_cell.v mac_cell_tb.v -I tb && vvp mac_cell_sim
-iverilog -g2012 -o mac16_sim fp16_mul.v fp32_add.v mac_cell.v mac_array16.v mac_array16_tb.v -I tb && vvp mac16_sim
-iverilog -g2012 -o scratch_sim scratchpad.v scratchpad_tb.v && vvp scratch_sim
-iverilog -g2012 -o fsm_sim fsm.v fsm_tb.v && vvp fsm_sim
-iverilog -g2012 -o fletcher32_sim fletcher32.v fletcher32_tb.v && vvp fletcher32_sim
-iverilog -g2012 -o ecc_secded_sim ecc_secded.v ecc_secded_tb.v && vvp ecc_secded_sim
-iverilog -g2012 -o tensor_core_sim ecc_secded.v fletcher32.v fp16_mul.v fp32_add.v mac_cell.v mac_array16.v scratchpad.v fsm.v tensor_core.v tensor_core_tb.v -I tb && vvp tensor_core_sim
-iverilog -g2012 -o double_buffer_sim ecc_secded.v fletcher32.v fp16_mul.v fp32_add.v mac_cell.v mac_array16.v scratchpad.v fsm.v tensor_core.v tensor_core_double_buffer_tb.v -I tb && vvp double_buffer_sim
-iverilog -g2012 -o checksum_sim ecc_secded.v fletcher32.v fp16_mul.v fp32_add.v mac_cell.v mac_array16.v scratchpad.v fsm.v tensor_core.v tensor_core_checksum_tb.v -I tb && vvp checksum_sim
-iverilog -g2012 -o ecc_int_sim ecc_secded.v fletcher32.v fp16_mul.v fp32_add.v mac_cell.v mac_array16.v scratchpad.v fsm.v tensor_core.v tensor_core_ecc_tb.v -I tb && vvp ecc_int_sim
+# RTL simulation (needs iverilog) — compiles and runs every testbench,
+# exits nonzero if any fail
+make test
+make test-fsm        # one testbench (names listed in the Makefile)
+
+# by hand: sources in rtl/, testbenches in tb/
+# (-I tb is needed for testbenches that `include "fp_test_utils.vh")
+iverilog -g2012 -I tb -o fp16_mul_sim rtl/fp16_mul.v tb/fp16_mul_tb.v && vvp fp16_mul_sim
+iverilog -g2012 -I tb -o fp32_add_sim rtl/fp32_add.v tb/fp32_add_tb.v && vvp fp32_add_sim
+iverilog -g2012 -I tb -o mac_cell_sim rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v tb/mac_cell_tb.v && vvp mac_cell_sim
+iverilog -g2012 -I tb -o mac_array_sim rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array.v tb/mac_array_tb.v && vvp mac_array_sim
+iverilog -g2012 -I tb -o mac16_sim rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v tb/mac_array16_tb.v && vvp mac16_sim
+iverilog -g2012 -I tb -o scratch_sim rtl/scratchpad.v tb/scratchpad_tb.v && vvp scratch_sim
+iverilog -g2012 -I tb -o fsm_sim rtl/fsm.v tb/fsm_tb.v && vvp fsm_sim
+iverilog -g2012 -I tb -o fletcher32_sim rtl/fletcher32.v tb/fletcher32_tb.v && vvp fletcher32_sim
+iverilog -g2012 -I tb -o ecc_secded_sim rtl/ecc_secded.v tb/ecc_secded_tb.v && vvp ecc_secded_sim
+iverilog -g2012 -I tb -o tensor_core_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_tb.v && vvp tensor_core_sim
+iverilog -g2012 -I tb -o double_buffer_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_double_buffer_tb.v && vvp double_buffer_sim
+iverilog -g2012 -I tb -o checksum_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_checksum_tb.v && vvp checksum_sim
+iverilog -g2012 -I tb -o ecc_int_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_ecc_tb.v && vvp ecc_int_sim
 ```
 
 ## Known issues / next

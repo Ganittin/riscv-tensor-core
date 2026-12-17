@@ -1,4 +1,5 @@
 # compiled outputs
+build/
 *.vcd
 *_sim
 .sim/
