@@ -53,16 +53,16 @@ RVV assembly (vfmacc.vf)
 |file|what it is|
 |-|-|
 |`matmul_rvv.c`|baseline RVV matmul — vfmacc.vf, scalar ref, verify|
-|`matmul_bench.c`|scalar vs RVV benchmark N=16..512|
-|`matmul_bench2.c`|+ tiled v1 (k-outer, C spills — slower, instructive)|
-|`matmul_bench3.c`|+ tiled v2 (j-outer, accumulators never spill)|
+|`bench/matmul_bench.c`|scalar vs RVV benchmark N=16..512|
+|`bench/matmul_bench2.c`|+ tiled v1 (k-outer, C spills — slower, instructive)|
+|`bench/matmul_bench3.c`|+ tiled v2 (j-outer, accumulators never spill)|
 |`matmul_checked.c`|Fletcher-32 checksum on every B strip — abort + free on mismatch|
 
 ## Build
 
 ```bash
 # RVV software (needs riscv64-linux-gnu-gcc + qemu-riscv64)
-riscv64-linux-gnu-gcc -march=rv64gcv -mabi=lp64d -O2 -o matmul_bench3 matmul_bench3.c -lm
+riscv64-linux-gnu-gcc -march=rv64gcv -mabi=lp64d -O2 -o matmul_bench3 sw/bench/matmul_bench3.c -lm
 qemu-riscv64 -cpu rv64,v=true,vlen=256 -L /usr/riscv64-linux-gnu ./matmul_bench3
 
 # RTL simulation (needs iverilog)
