@@ -27,6 +27,7 @@ module tensor_core_tb;
 
     tensor_core #(.ROWS(ROWS),.COLS(COLS),.K(K),.DATA_W(DATA_W),.CODE_W(CODE_W),.ACC_W(ACC_W)) dut (
         .clk(clk), .rst_n(rst_n), .start(start),
+        .m_tiles(8'd1), .n_tiles(8'd1), .k_tiles(8'd1),
         .dma_a_row_enc(dma_a_row_enc), .dma_b_row_enc(dma_b_row_enc),
         .dma_a_checksum(dma_a_checksum), .dma_b_checksum(dma_b_checksum),
         .done(done), .a_bad_mask(a_bad_mask), .b_bad_mask(b_bad_mask),

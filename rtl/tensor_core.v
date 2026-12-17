@@ -22,6 +22,13 @@
 // bad on one operand" — both give the same counts but a different number of
 // terms actually missing. popcount(a_bad_mask | b_bad_mask) is the exact
 // number of dropped terms.
+//
+// Multi-tile: one `start` runs an M×N×K job of m_tiles × n_tiles C tiles,
+// each accumulated over k_tiles K-chunks (see fsm.v). The core requests each
+// chunk via dma_req + ld_m/ld_n/ld_k; each C tile comes out on its own
+// `done` pulse tagged with tile_m/tile_n. With K-chunks, the masks are ORed
+// over the tile's chunks and dropped_terms is the exact dropped-term count.
+// A 1×1×1 job is exactly the old single-tile behavior.
 
 module tensor_core #(
     parameter ROWS   = 16,
@@ -30,20 +37,27 @@ module tensor_core #(
     parameter DATA_W = 16,
     parameter CODE_W = 22,   // DATA_W + Hamming parity + 1 overall-parity bit (see ecc_secded.v)
     parameter ACC_W  = 32,
-    parameter DMA_LAT = 8
+    parameter DMA_LAT = 8,
+    parameter TILE_W = 8,                          // width of tile counts/coords
+    parameter DROP_W = TILE_W + $clog2(K) + 1
 )(
     input  wire clk, rst_n,
     input  wire start,
+    input  wire [TILE_W-1:0] m_tiles, n_tiles, k_tiles,  // job shape in tiles, sampled at start
     input  wire [ROWS*CODE_W-1:0] dma_a_row_enc,  // from HBM, ECC-encoded
     input  wire [COLS*CODE_W-1:0] dma_b_row_enc,
     input  wire [31:0] dma_a_checksum,        // trusted reference, same cycle as dma_a_row_enc
     input  wire [31:0] dma_b_checksum,        // trusted reference, same cycle as dma_b_row_enc
+    output wire dma_req,      // 1 cycle: rows k=0..K-1 of chunk (ld_m,ld_n,ld_k) go on the next K cycles
+    output wire [TILE_W-1:0] ld_m, ld_n, ld_k,
     output wire done,
-    output wire load_ready,   // high when a second `start` (next tile) can be accepted
-    output wire [K-1:0] a_bad_mask,        // bit k set: A-strip k was dropped in the just-finished tile
-    output wire [K-1:0] b_bad_mask,        // bit k set: B-strip k was dropped in the just-finished tile
+    output wire load_ready,   // high when a new job's `start` can be accepted
+    output wire [TILE_W-1:0] tile_m, tile_n,  // which C tile `result` holds, valid with done
+    output wire [K-1:0] a_bad_mask,        // bit k set: A-strip k was dropped (in any K-chunk) of the just-finished tile
+    output wire [K-1:0] b_bad_mask,        // bit k set: B-strip k was dropped (in any K-chunk) of the just-finished tile
     output wire [K-1:0] a_corrected_mask,  // bit k set: A-strip k had a single-bit error ECC fixed
     output wire [K-1:0] b_corrected_mask,  // bit k set: B-strip k had a single-bit error ECC fixed
+    output wire [DROP_W-1:0] dropped_terms,  // exact number of k-terms missing from the tile
     output reg  [ROWS*COLS*ACC_W-1:0] result   // C tile output
 );
 
@@ -79,8 +93,11 @@ module tensor_core #(
     wire [$clog2(K)-1:0] k_step, dma_k;
     wire wr_buf, rd_buf;
 
-    tensor_fsm #(.K(K)) fsm (
+    tensor_fsm #(.K(K),.TILE_W(TILE_W),.DROP_W(DROP_W)) fsm (
         .clk(clk),.rst_n(rst_n),.start(start),
+        .m_tiles(m_tiles),.n_tiles(n_tiles),.k_tiles(k_tiles),
+        .dma_req(dma_req),.ld_m(ld_m),.ld_n(ld_n),.ld_k(ld_k),
+        .tile_m(tile_m),.tile_n(tile_n),.dropped_terms(dropped_terms),
         .a_strip_ok(a_strip_ok),.b_strip_ok(b_strip_ok),
         .a_ecc_corrected(a_ecc_corrected),.b_ecc_corrected(b_ecc_corrected),
         .clear(clear),.en(en),.k_step(k_step),

@@ -43,9 +43,12 @@ checksum_RTL      := $(CORE)
 checksum_TB       := tensor_core_checksum_tb.v
 ecc_int_RTL       := $(CORE)
 ecc_int_TB        := tensor_core_ecc_tb.v
+multi_tile_RTL    := $(CORE)
+multi_tile_TB     := tensor_core_multi_tile_tb.v
 
 TESTS := fp16_mul fp32_add mac_cell mac_array mac16 scratchpad fsm \
-         fletcher32 ecc_secded tensor_core double_buffer checksum ecc_int
+         fletcher32 ecc_secded tensor_core double_buffer checksum ecc_int \
+         multi_tile
 TEST_TARGETS := $(addprefix test-,$(TESTS))
 
 .PHONY: test clean $(TEST_TARGETS)

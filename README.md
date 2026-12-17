@@ -22,6 +22,7 @@ RVV assembly (vfmacc.vf)
             → scratchpad SRAM (1KB, 512 bits/cycle, dual-port)
               → control FSM (double-buffered: loader + compute run concurrently)
                 → tensor_core top-level (all blocks wired, firing)
+                  → multi-tile loop (one start = whole M×N×K job, K-chunks accumulate)
 ```
 
 ## RTL (Verilog)
@@ -37,8 +38,8 @@ RVV assembly (vfmacc.vf)
 |`fletcher32.v`|combinational Fletcher-32 checksum over one strip (A or B) — same algorithm as `sw/matmul_checked.c`, instantiated twice in `tensor_core.v`|
 |`ecc_secded.v`|extended-Hamming SECDED word decoder (`ecc_decode_word`) + per-element row wrapper (`ecc_decode_row`, generate/genvar over 16 lanes like `mac_array16.v`) — corrects single-bit DMA flips before `fletcher32`/`scratchpad` ever see the data, instantiated twice (A, B) in `tensor_core.v`|
 |`scratchpad.v`|double-buffered dual-port SRAM — 2*K-deep banks (wr_buf/rd_buf select) + per-slot A/B-strip validity, DMA write port + registered MAC read port|
-|`fsm.v`|control FSM — independent loader (LOAD into shadow bank, drops corrupt A/B-strips, records which k's as a_bad_mask/b_bad_mask, and which k's ECC silently fixed as a_corrected_mask/b_corrected_mask) + compute (CLEAR→PRIME→COMPUTE→DRAIN→DONE) blocks, synced by a shadow_valid/consume handshake|
-|`tensor_core.v`|top-level — FSM + scratchpad + mac_array16 + fletcher32 + ecc_secded + output register|
+|`fsm.v`|control FSM — independent loader (LOAD into shadow bank, drops corrupt A/B-strips, records which k's as a_bad_mask/b_bad_mask, and which k's ECC silently fixed as a_corrected_mask/b_corrected_mask) + compute (CLEAR→PRIME→COMPUTE→DRAIN→DONE) blocks, synced by a shadow_valid/consume handshake; one `start` runs a whole M×N×K job — the loader requests each K-chunk itself (`dma_req` + `ld_m`/`ld_n`/`ld_k`), compute skips `clear` between a C tile's K-chunks|
+|`tensor_core.v`|top-level — FSM + scratchpad + mac_array16 + fletcher32 + ecc_secded + output register; `m_tiles`/`n_tiles`/`k_tiles` in, one `done` per C tile tagged `tile_m`/`tile_n` out|
 
 ## Testbenches
 
@@ -57,6 +58,7 @@ RVV assembly (vfmacc.vf)
 |`tensor_core_double_buffer_tb.v`|two tiles back-to-back via `load_ready`: correctness of both results, measured done-to-done latency proving tile B's LOAD overlapped tile A's compute, and a negative case confirming a premature 3rd `start` is dropped|
 |`tensor_core_checksum_tb.v`|six tiles back-to-back, each a different corruption pattern: B-only, A-only, A+B on the *same* k (dropped exactly once, not double), clean, A+B on two *different* k's (proves `a_bad_mask`/`b_bad_mask` disambiguate this from the same-k case — `popcount` differs: 1 vs 2), and B bad at k=K-1 (regression test for a real off-by-one bug caught during development) — each verifies the excluded k-term(s), the exact bad-k bit position(s), identical no-stall latency across all six, and a clean reset after three corrupted tiles in a row|
 |`tensor_core_ecc_tb.v`|five tiles back-to-back, each a different bit-error pattern injected into the ECC-encoded DMA bus itself (not the checksum reference): clean, a single-bit flip on one A element (corrected in-flight, result unchanged, `a_corrected_mask` set, nothing dropped), a single-bit flip on one B element (mirrored), a two-bit flip within one element (uncorrectable, falls through to the existing drop path), and two *separate* single-bit flips in two *different* elements in the same transfer (both corrected independently — the exact case whole-row ECC coding would have failed) — all five prove identical no-stall latency|
+|`tensor_core_multi_tile_tb.v`|one `start` per job, with a DMA model answering `dma_req`: a 2×3×3-tile job (32×48 C, K=48) checks every C tile (accumulators carry across K-chunks, reset between tiles), tile order and chunk-request order, masks ORed across chunks with exact `dropped_terms` — including A bad at row 3 of chunk 0 + B bad at row 3 of chunk 2 (masks look like one same-k drop, `dropped_terms`=2) next to the true same-k case (=1) — ECC corrections inside a multi-chunk tile, identical done-to-done gaps (no stall), `load_ready` low for the whole job, a mid-job `start` ignored, then a back-to-back 1×2×2 job|
 
 ## RVV Software (C + RISC-V Vector Intrinsics)
 
@@ -95,6 +97,7 @@ iverilog -g2012 -I tb -o tensor_core_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/f
 iverilog -g2012 -I tb -o double_buffer_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_double_buffer_tb.v && vvp double_buffer_sim
 iverilog -g2012 -I tb -o checksum_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_checksum_tb.v && vvp checksum_sim
 iverilog -g2012 -I tb -o ecc_int_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_ecc_tb.v && vvp ecc_int_sim
+iverilog -g2012 -I tb -o multi_tile_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_multi_tile_tb.v && vvp multi_tile_sim
 ```
 
 ## Known issues / next
@@ -203,7 +206,34 @@ repeated in its own "expected" value), then end-to-end through every
 existing integration testbench with fp16-encoded vectors — zero cycle-count
 regressions anywhere (fp16_mul/fp32_add are purely combinational, same as
 the integer path they replaced).
-* **Scale to 16×16×16** — outer tile loop in FSM, multiple C tiles.
+* ~~**Multi-tile loop**~~ — done: one `start` now runs a whole job of
+`m_tiles`×`n_tiles` C tiles, each accumulated over `k_tiles` K-chunks
+(sampled at `start`). The loader walks chunks itself — k innermost, then n,
+then m — and asks for each with a one-cycle `dma_req` plus `ld_m`/`ld_n`/`ld_k`;
+the DMA puts that chunk's K rows on the bus over the next K cycles (the same
+timing a bare `start` always implied). Each chunk carries first/last tags
+through the shadow handshake: the first chunk of a C tile pulses `clear`,
+later ones run the same CLEAR state with `clear` low so the accumulators
+carry over, and only the last chunk goes on to DRAIN/DONE. Double buffering
+carries across every chunk boundary, so a job streams at a constant 20
+cycles per chunk. Per C tile, the bad/corrected masks are ORed across its
+chunks and `dropped_terms` sums `popcount(a_bad|b_bad)` per chunk — the OR
+alone reintroduces exactly the ambiguity the masks were added to remove (A
+bad at row 3 of one chunk and B bad at row 3 of another look like a single
+same-k drop). A 1×1×1 job is cycle-for-cycle the old single-tile behavior
+(still 40 cycles start→done). Also fixed along the way: the masks used to
+update at `consume`, which with back-to-back tiles is the same edge `done`
+rises — so `done` reported the *next* tile's masks (invisible to the old
+testbenches, whose back-to-back case had no corruption). Masks,
+`dropped_terms` and `tile_m`/`tile_n` now latch on the same edge as
+`result`. Verified in `tensor_core_multi_tile_tb.v`, and mutation-checked:
+always pulsing `clear`, not summing `dropped_terms`, not ORing the masks, or
+accepting a mid-job `start` each make it fail.
+* **Chunk throughput** — a chunk takes 20 cycles for 16 accumulates (80% MAC
+utilization): the loader's K+1 settle cycle and the shadow handshake
+aren't hidden. Overlapping the next chunk's LOAD start with the current
+one's tail would close most of the gap.
+* **FPGA synthesis** — not yet closed.
 
 ## Principles
 

@@ -24,6 +24,7 @@ module fsm_tb;
 
     tensor_fsm #(.K(K)) dut (
         .clk(clk),.rst_n(rst_n),.start(start),
+        .m_tiles(8'd1),.n_tiles(8'd1),.k_tiles(8'd1),
         .a_strip_ok(a_strip_ok),.b_strip_ok(b_strip_ok),
         .a_ecc_corrected(a_ecc_corrected),.b_ecc_corrected(b_ecc_corrected),
         .clear(clear),.en(en),.k_step(k_step),
