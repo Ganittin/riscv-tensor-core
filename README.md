@@ -1,5 +1,13 @@
 # riscv-tensor-core
 
+[![test](https://github.com/Ganittin/riscv-tensor-core/actions/workflows/test.yml/badge.svg)](https://github.com/Ganittin/riscv-tensor-core/actions/workflows/test.yml)
+
+An fp16 tensor core written in Verilog for a RISC-V system: a 16×16 array of fp16-multiply / fp32-accumulate MAC cells fed by a double-buffered scratchpad, with ECC SECDED correction and Fletcher-32 checksum validation on every incoming data strip.
+
+**Status:** all testbenches pass in simulation; FPGA synthesis not yet closed.
+
+**Run tests:** `make test` (needs Icarus Verilog)
+
 RISC-V vector matmul → RTL tensor core, built from scratch, no shortcuts.
 
 ## Trajectory
