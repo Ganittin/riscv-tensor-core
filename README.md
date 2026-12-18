@@ -17,7 +17,7 @@ RVV assembly (vfmacc.vf)
   → tiled GEMM (j-outer, accumulators never spill)
     → Hamming-SECDED ECC (per-element, corrects single-bit DMA flips in-flight)
       → Fletcher-32 checksummed A/B-strip validation (every strip, every time)
-        → RTL MAC cell (acc <= acc + a*b)
+        → RTL MAC cell (acc <= acc + a*b; now exact wide fixed-point accumulate, rounded once)
           → 16x16 MAC array (256 cells, generate/genvar, 512 FLOPs/cycle)
             → scratchpad SRAM (1KB, 512 bits/cycle, dual-port)
               → control FSM (double-buffered: loader + compute run concurrently)
@@ -30,8 +30,9 @@ RVV assembly (vfmacc.vf)
 |file|what it is|
 |-|-|
 |`fp16_mul.v`|combinational fp16 × fp16 → fp32 multiplier, full IEEE 754 half-precision (zero/subnormal/inf/NaN) — exact, no rounding needed (an 11×11-bit significand product always fits fp32's 23-bit mantissa)|
-|`fp32_add.v`|combinational fp32 + fp32 → fp32 adder, round-to-nearest-even, full subnormal support both directions, full specials|
-|`mac_cell.v`|single MAC atom — `fp16_mul` + `fp32_add`, registered accumulate, async reset, sync clear, en gate|
+|`fp32_add.v`|combinational fp32 + fp32 → fp32 adder, round-to-nearest-even, full subnormal support both directions, full specials — no longer in the MAC datapath (see `mac_cell.v`), kept as a verified standalone unit|
+|`acc_round.v`|signed wide fixed-point (LSB 2^-48) → fp32, round-to-nearest-even — the MAC's single rounding step; no overflow or subnormal branch needed, since neither can occur for fp16 dot products|
+|`mac_cell.v`|single MAC atom — `fp16_mul` (exact) aligned into an 80-bit fixed-point frame, summed exactly in a 93-bit accumulator, rounded to fp32 once by `acc_round`; inf/NaN tracked in a side register with the old per-step fp32 priority rules; async reset, sync clear, en gate|
 |`mac_array.v`|parameterized ROWS×COLS array of mac_cell (default 4×4) — smaller stepping stone to `mac_array16.v`|
 |`mac_array16.v`|16×16 array of mac_cell — 256 parallel MACs, generate/genvar stencil|
 |`mac_array16_expanded.v`|fully elaborated version — 2075 lines, 8192 flip-flops, 256 multiplier trees (generated artifact, gitignored — not checked in)|
@@ -47,7 +48,8 @@ RVV assembly (vfmacc.vf)
 |-|-|
 |`fp16_mul_tb.v`|normal×normal, zero (all sign combos), infinity (incl. 0×inf invalid), NaN payload propagation (both operands, sign kept), subnormal×normal, subnormal×subnormal|
 |`fp32_add_tb.v`|normal add/subtract, zero (all sign combos incl. cancellation forcing +0), infinity/NaN, catastrophic cancellation (deep renormalize shift), round-to-nearest-even non-tie (both directions) and exact-tie (both parities, independently derived from the IEEE definition, not traced from the RTL), subnormal (exact sum, graduation to smallest normal), overflow to infinity|
-|`mac_cell_tb.v`|accumulation, tile clear, en hold, async reset — fp16/fp32 vectors|
+|`acc_round_tb.v`|zero, ±1 LSB, ties to even (both parities, incl. a tie on the 2^-48 LSB itself), rounding carry into the exponent, largest magnitudes, 50000 random values of random magnitude — against `acc_ref.vh`'s remainder-vs-half reference (a different method than the RTL's guard/sticky)|
+|`mac_cell_tb.v`|accumulation, tile clear, en hold, async reset; `2^30 + 1 - 2^30 = 1` (per-step fp32 gives 0); 3000 random dot products over the full fp16 range incl. subnormals, checked every step against an exact integer reference rounded once (`acc_ref.vh`, which decodes fp16 itself rather than going through `fp16_mul`); inf/NaN payload propagation and stickiness, inf + -inf and 0 × inf invalid, clear resets the side state|
 |`mac_array_tb.v`|4×4 array: 4 k-step matmul checked per cell, then a second tile (`A*2I`) after clear — fp16/fp32 vectors|
 |`mac_array16_tb.v`|16×16 matmul, `A*I=A`, `A*2I=2A`, tile boundary — fp16/fp32 vectors|
 |`scratchpad_tb.v`|DMA fill all K slices, MAC read each slice, bandwidth, A/B-strip validity readback|
@@ -86,18 +88,19 @@ make test-fsm        # one testbench (names listed in the Makefile)
 # (-I tb is needed for testbenches that `include "fp_test_utils.vh")
 iverilog -g2012 -I tb -o fp16_mul_sim rtl/fp16_mul.v tb/fp16_mul_tb.v && vvp fp16_mul_sim
 iverilog -g2012 -I tb -o fp32_add_sim rtl/fp32_add.v tb/fp32_add_tb.v && vvp fp32_add_sim
-iverilog -g2012 -I tb -o mac_cell_sim rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v tb/mac_cell_tb.v && vvp mac_cell_sim
-iverilog -g2012 -I tb -o mac_array_sim rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array.v tb/mac_array_tb.v && vvp mac_array_sim
-iverilog -g2012 -I tb -o mac16_sim rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v tb/mac_array16_tb.v && vvp mac16_sim
+iverilog -g2012 -I tb -o acc_round_sim rtl/acc_round.v tb/acc_round_tb.v && vvp acc_round_sim
+iverilog -g2012 -I tb -o mac_cell_sim rtl/fp16_mul.v rtl/acc_round.v rtl/mac_cell.v tb/mac_cell_tb.v && vvp mac_cell_sim
+iverilog -g2012 -I tb -o mac_array_sim rtl/fp16_mul.v rtl/acc_round.v rtl/mac_cell.v rtl/mac_array.v tb/mac_array_tb.v && vvp mac_array_sim
+iverilog -g2012 -I tb -o mac16_sim rtl/fp16_mul.v rtl/acc_round.v rtl/mac_cell.v rtl/mac_array16.v tb/mac_array16_tb.v && vvp mac16_sim
 iverilog -g2012 -I tb -o scratch_sim rtl/scratchpad.v tb/scratchpad_tb.v && vvp scratch_sim
 iverilog -g2012 -I tb -o fsm_sim rtl/fsm.v tb/fsm_tb.v && vvp fsm_sim
 iverilog -g2012 -I tb -o fletcher32_sim rtl/fletcher32.v tb/fletcher32_tb.v && vvp fletcher32_sim
 iverilog -g2012 -I tb -o ecc_secded_sim rtl/ecc_secded.v tb/ecc_secded_tb.v && vvp ecc_secded_sim
-iverilog -g2012 -I tb -o tensor_core_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_tb.v && vvp tensor_core_sim
-iverilog -g2012 -I tb -o double_buffer_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_double_buffer_tb.v && vvp double_buffer_sim
-iverilog -g2012 -I tb -o checksum_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_checksum_tb.v && vvp checksum_sim
-iverilog -g2012 -I tb -o ecc_int_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_ecc_tb.v && vvp ecc_int_sim
-iverilog -g2012 -I tb -o multi_tile_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/fp32_add.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_multi_tile_tb.v && vvp multi_tile_sim
+iverilog -g2012 -I tb -o tensor_core_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/acc_round.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_tb.v && vvp tensor_core_sim
+iverilog -g2012 -I tb -o double_buffer_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/acc_round.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_double_buffer_tb.v && vvp double_buffer_sim
+iverilog -g2012 -I tb -o checksum_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/acc_round.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_checksum_tb.v && vvp checksum_sim
+iverilog -g2012 -I tb -o ecc_int_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/acc_round.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_ecc_tb.v && vvp ecc_int_sim
+iverilog -g2012 -I tb -o multi_tile_sim rtl/ecc_secded.v rtl/fletcher32.v rtl/fp16_mul.v rtl/acc_round.v rtl/mac_cell.v rtl/mac_array16.v rtl/scratchpad.v rtl/fsm.v rtl/tensor_core.v tb/tensor_core_multi_tile_tb.v && vvp multi_tile_sim
 ```
 
 ## Known issues / next
@@ -240,6 +243,30 @@ full 16×16 array (~420k ECP5 LUTs, 256 multipliers) doesn't fit an ECP5-85k
 (84k LUTs, 156 multipliers); on Xilinx it's ~320k LUTs. Next: decide the
 accumulator scheme (interleaved partial sums vs wide fixed-point
 accumulate) so the MAC can be pipelined, then pick an array size and part.
+* ~~**Wide accumulator**~~ — done (step 1 of 3): `acc <= fp32_add(acc, a*b)`
+put a full IEEE add inside a one-cycle feedback loop, and a loop can't be
+pipelined — a P-stage adder only accepts a new add every P cycles, since
+each add needs the previous result. But fp16 is tiny: every finite fp16×fp16
+product is an exact multiple of 2^-48 below 2^32, so it fits exactly in 80
+bits of fixed point. `mac_cell.v` now shifts `fp16_mul`'s exact product into
+that frame and sums in a 93-bit accumulator (80 + 12 guard bits for the
+4096-term job maximum + sign) — plain integer addition, no error — and
+`acc_round.v` rounds to fp32 once on the way out. With fp16 inputs the sum
+can never overflow fp32 or come out subnormal, so that rounding is simpler
+than `fp32_add`'s. Results are now the exact sum rounded once:
+order-independent (identical however K is chunked) and never less accurate
+than before — run against the old per-step cell, the new random test
+disagreed on ~44k of ~97k steps (1 ULP, mostly), and `2^30 + 1 - 2^30`
+gave 0 instead of 1. Inf/NaN live in a side register with the exact
+priority rules `fp32_add` applied per step, so special-value behavior is
+unchanged (the old cell passes the new inf/NaN tests too). All integration
+tests unchanged, same cycle counts. Still single-cycle: 18.2 → 25.8 MHz on
+ECP5, and the critical path is no longer the loop — it's multiply→align
+(~30 MHz alone) and the drain-time rounding (~26 MHz alone), both
+feed-forward. Next: carry-save accumulator (step 2), then pipeline the
+multiply/align and rounding (step 3). Costs 93 + 33 accumulator flops per
+cell instead of 32, and a rounder per cell — a candidate for sharing across
+cells, since it's only needed once per tile.
 * ~~**Fletcher-32 timing**~~ — done: the original `% 65535` loop unrolled
 into 32 chained 32-bit dividers per instance (118 LUT6 levels; a single
 instance was too big to place and route). Since 2^16 ≡ 1 (mod 65535), a

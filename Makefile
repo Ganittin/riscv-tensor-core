@@ -13,7 +13,7 @@ VVP      ?= vvp
 IVFLAGS  := -g2012 -I tb
 BUILD    := build
 
-CORE := ecc_secded.v fletcher32.v fp16_mul.v fp32_add.v mac_cell.v \
+CORE := ecc_secded.v fletcher32.v fp16_mul.v acc_round.v mac_cell.v \
         mac_array16.v scratchpad.v fsm.v tensor_core.v
 
 # <name>_RTL (from rtl/) + <name>_TB (from tb/)
@@ -21,11 +21,13 @@ fp16_mul_RTL      := fp16_mul.v
 fp16_mul_TB       := fp16_mul_tb.v
 fp32_add_RTL      := fp32_add.v
 fp32_add_TB       := fp32_add_tb.v
-mac_cell_RTL      := fp16_mul.v fp32_add.v mac_cell.v
+acc_round_RTL     := acc_round.v
+acc_round_TB      := acc_round_tb.v
+mac_cell_RTL      := fp16_mul.v acc_round.v mac_cell.v
 mac_cell_TB       := mac_cell_tb.v
-mac_array_RTL     := fp16_mul.v fp32_add.v mac_cell.v mac_array.v
+mac_array_RTL     := fp16_mul.v acc_round.v mac_cell.v mac_array.v
 mac_array_TB      := mac_array_tb.v
-mac16_RTL         := fp16_mul.v fp32_add.v mac_cell.v mac_array16.v
+mac16_RTL         := fp16_mul.v acc_round.v mac_cell.v mac_array16.v
 mac16_TB          := mac_array16_tb.v
 scratchpad_RTL    := scratchpad.v
 scratchpad_TB     := scratchpad_tb.v
@@ -46,7 +48,7 @@ ecc_int_TB        := tensor_core_ecc_tb.v
 multi_tile_RTL    := $(CORE)
 multi_tile_TB     := tensor_core_multi_tile_tb.v
 
-TESTS := fp16_mul fp32_add mac_cell mac_array mac16 scratchpad fsm \
+TESTS := fp16_mul fp32_add acc_round mac_cell mac_array mac16 scratchpad fsm \
          fletcher32 ecc_secded tensor_core double_buffer checksum ecc_int \
          multi_tile
 TEST_TARGETS := $(addprefix test-,$(TESTS))
