@@ -82,6 +82,23 @@ module fp32_add_tb;
         check(real_to_fp32(1.0 + 2.0**-23), real_to_fp32(2.0**-24), real_to_fp32(1.0 + 2.0**-22),
               "(1+2^-23) + 0.5*ULP (exact tie), mantissa=1 (odd) -> rounds up to mantissa=2");
 
+        // 1.5 has an even mantissa; ULP = 2^-23, so 2^-24 is exactly half of it.
+        // Regression: sticky used to be applied only after the subtract, so
+        // "just past the tie" was rounded as if it were just short of it.
+        $display("\n── fp32_add: subtracting around a tie ──");
+        check(32'h3FC0_0000, 32'hB380_0000, 32'h3FC0_0000, "1.5 - 0.5*ULP (tie) -> even");
+        check(32'h3FC0_0000, 32'hB380_0001, 32'h3FBF_FFFF, "1.5 - just over 0.5*ULP -> down");
+        check(32'hB380_0001, 32'h3FC0_0000, 32'h3FBF_FFFF, "same, operands swapped");
+        check(32'h3FC0_0000, 32'hB37F_FFFF, 32'h3FC0_0000, "1.5 - just under 0.5*ULP");
+
+        // Regression: zero decodes as 1.0*2^-127, which used to cancel this
+        // one subnormal (2^-127) when the signs differed.
+        $display("\n── fp32_add: zero + subnormal 2^-127 ──");
+        check(32'h0000_0000, 32'h8040_0000, 32'h8040_0000, "+0 + -2^-127");
+        check(32'h8040_0000, 32'h0000_0000, 32'h8040_0000, "-2^-127 + +0");
+        check(32'h8000_0000, 32'h0040_0000, 32'h0040_0000, "-0 + 2^-127");
+        check(32'h0040_0000, 32'h8000_0000, 32'h0040_0000, "2^-127 + -0");
+
         $display("\n── fp32_add: subnormal ──");
         check(32'h0000_0001, 32'h0000_0001, 32'h0000_0002,
               "smallest subnormal + smallest subnormal = 2x (subnormal, exact)");

@@ -18,6 +18,10 @@ fsm_sim
 # generated / expanded
 mac_array16_expanded.v*
 
+# Python
+__pycache__/
+.venv/
+
 # object files
 *.o
 *.a

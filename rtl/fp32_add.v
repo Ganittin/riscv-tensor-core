@@ -110,8 +110,15 @@ module fp32_add (
     // ── add or subtract magnitudes ────────────────────────────────────────────
     // big_al >= small_al always holds post-alignment (big has >= exponent, or
     // equal exponent with >= significand), so subtraction never borrows.
+    //
+    // The sticky bit goes into the small operand's LSB *before* the add/sub, not
+    // just into the rounding afterwards. Bits lost in alignment mean "small is
+    // slightly more than small_al", so when subtracting, the true result is
+    // slightly LESS than big_al - small_al. Applying sticky only afterwards says
+    // "slightly more", which rounds the wrong way next to a tie.
+    wire [EXT_W-1:0] small_st = small_al | align_sticky;
     wire        same_sign = (big_sign == small_sign);
-    wire [EXT_W:0] sum_ext = same_sign ? (big_al + small_al) : (big_al - small_al);
+    wire [EXT_W:0] sum_ext = same_sign ? (big_al + small_st) : (big_al - small_st);
     wire        exact_zero = !same_sign && (sum_ext == 0);
 
     // ── normalize: find leading one, shift so it lands at bit(EXT_W-1) ────────
@@ -179,6 +186,8 @@ module fp32_add (
         // treats every operand "as if normal" regardless of class, so an
         // inf+(-inf) pair can coincidentally produce sum_ext==0 in that bogus
         // arithmetic and must not be allowed to preempt the real special case.
+        // Zero operands must come before it too: zero decodes as 1.0 * 2^-127,
+        // which exactly cancels the subnormal 2^-127 of the opposite sign.
         if (nan_a) begin
             result = {sign_a, 8'hFF, frac_a | 23'h40_0000};   // quiet: force mantissa MSB
         end else if (nan_b) begin
@@ -189,14 +198,14 @@ module fp32_add (
             result = a;
         end else if (inf_b) begin
             result = b;
-        end else if (exact_zero) begin
-            result = {1'b0, 31'd0};
         end else if (zero_a && zero_b) begin
             result = {(sign_a & sign_b), 31'd0};
         end else if (zero_a) begin
             result = b;
         end else if (zero_b) begin
             result = a;
+        end else if (exact_zero) begin
+            result = {1'b0, 31'd0};
         end else if (biased_candidate >= 255) begin
             result = {result_sign, 8'hFF, 23'd0};                 // overflow
         end else if (biased_candidate <= 0) begin

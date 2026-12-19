@@ -47,7 +47,7 @@ RVV assembly (vfmacc.vf)
 |file|tests|
 |-|-|
 |`fp16_mul_tb.v`|normal×normal, zero (all sign combos), infinity (incl. 0×inf invalid), NaN payload propagation (both operands, sign kept), subnormal×normal, subnormal×subnormal|
-|`fp32_add_tb.v`|normal add/subtract, zero (all sign combos incl. cancellation forcing +0), infinity/NaN, catastrophic cancellation (deep renormalize shift), round-to-nearest-even non-tie (both directions) and exact-tie (both parities, independently derived from the IEEE definition, not traced from the RTL), subnormal (exact sum, graduation to smallest normal), overflow to infinity|
+|`fp32_add_tb.v`|normal add/subtract, zero (all sign combos incl. cancellation forcing +0), infinity/NaN, catastrophic cancellation (deep renormalize shift), round-to-nearest-even non-tie (both directions) and exact-tie (both parities, independently derived from the IEEE definition, not traced from the RTL), subtraction on and just either side of a tie, zero + the subnormal 2^-127, subnormal (exact sum, graduation to smallest normal), overflow to infinity|
 |`acc_round_tb.v`|zero, ±1 LSB, ties to even (both parities, incl. a tie on the 2^-48 LSB itself), rounding carry into the exponent, largest magnitudes, 50000 random values of random magnitude — against `acc_ref.vh`'s remainder-vs-half reference (a different method than the RTL's guard/sticky)|
 |`mac_cell_tb.v`|accumulation, tile clear, en hold, async reset; `2^30 + 1 - 2^30 = 1` (per-step fp32 gives 0); 3000 random dot products over the full fp16 range incl. subnormals, checked every step against an exact integer reference rounded once (`acc_ref.vh`, which decodes fp16 itself rather than going through `fp16_mul`); inf/NaN payload propagation and stickiness, inf + -inf and 0 × inf invalid, clear resets the side state|
 |`mac_array_tb.v`|4×4 array: 4 k-step matmul checked per cell, then a second tile (`A*2I`) after clear — fp16/fp32 vectors|
@@ -61,6 +61,19 @@ RVV assembly (vfmacc.vf)
 |`tensor_core_checksum_tb.v`|six tiles back-to-back, each a different corruption pattern: B-only, A-only, A+B on the *same* k (dropped exactly once, not double), clean, A+B on two *different* k's (proves `a_bad_mask`/`b_bad_mask` disambiguate this from the same-k case — `popcount` differs: 1 vs 2), and B bad at k=K-1 (regression test for a real off-by-one bug caught during development) — each verifies the excluded k-term(s), the exact bad-k bit position(s), identical no-stall latency across all six, and a clean reset after three corrupted tiles in a row|
 |`tensor_core_ecc_tb.v`|five tiles back-to-back, each a different bit-error pattern injected into the ECC-encoded DMA bus itself (not the checksum reference): clean, a single-bit flip on one A element (corrected in-flight, result unchanged, `a_corrected_mask` set, nothing dropped), a single-bit flip on one B element (mirrored), a two-bit flip within one element (uncorrectable, falls through to the existing drop path), and two *separate* single-bit flips in two *different* elements in the same transfer (both corrected independently — the exact case whole-row ECC coding would have failed) — all five prove identical no-stall latency|
 |`tensor_core_multi_tile_tb.v`|one `start` per job, with a DMA model answering `dma_req`: a 2×3×3-tile job (32×48 C, K=48) checks every C tile (accumulators carry across K-chunks, reset between tiles), tile order and chunk-request order, masks ORed across chunks with exact `dropped_terms` — including A bad at row 3 of chunk 0 + B bad at row 3 of chunk 2 (masks look like one same-k drop, `dropped_terms`=2) next to the true same-k case (=1) — ECC corrections inside a multi-chunk tile, identical done-to-done gaps (no stall), `load_ready` low for the whole job, a mid-job `start` ignored, then a back-to-back 1×2×2 job|
+
+### Fuzzing (cocotb + numpy)
+
+`tb/fuzz/` runs random and directed corner cases through `fp16_mul`, `fp32_add`, `acc_round` and `mac_cell`, 1M vectors each by default, and compares every result bit for bit. Expected values come from the CPU's own IEEE 754 arithmetic through numpy, and that reference is itself checked against exact rational arithmetic at the start of every run. Inputs are aimed at subnormals, overflow, signed zeros, rounding ties, near-total cancellation, inf/NaN and the accumulator's 4096-term limit. Each case is counted, and a run of 100k vectors or more fails if any of them was never hit.
+
+```bash
+pip install -r tb/fuzz/requirements.txt
+make fuzz                                       # every unit, 1M vectors each
+make fuzz FUZZ_ARGS="-n 10M --dut fp32_add"     # one unit, longer
+make fuzz FUZZ_ARGS="--seed 7"                  # repeat a run
+```
+
+On Windows, use a Python from python.org (`make fuzz PYTHON=path/to/python.exe`): the Microsoft Store build can't be loaded by the simulator.
 
 ## RVV Software (C + RISC-V Vector Intrinsics)
 
@@ -209,6 +222,16 @@ repeated in its own "expected" value), then end-to-end through every
 existing integration testbench with fp16-encoded vectors — zero cycle-count
 regressions anywhere (fp16_mul/fp32_add are purely combinational, same as
 the integer path they replaced).
+* ~~**`fp32_add` rounding and zero handling**~~ — two bugs found by the
+`tb/fuzz/` fuzzer and fixed (the unit was already out of the MAC datapath):
+(1) the sticky bit was only applied after the add/subtract. Bits lost in
+alignment mean the small operand is slightly *more* than its aligned value,
+so when subtracting, the result is slightly *less*; rounding it as slightly
+more was off by 1 ULP next to a tie. Sticky is now ORed into the small
+operand first. (2) zero decodes as 1.0×2^-127, so adding it to the subnormal
+2^-127 of opposite sign looked like exact cancellation and returned 0; zero
+operands are now checked before `exact_zero`. Both are regression cases in
+`fp32_add_tb.v`.
 * ~~**Multi-tile loop**~~ — done: one `start` now runs a whole job of
 `m_tiles`×`n_tiles` C tiles, each accumulated over `k_tiles` K-chunks
 (sampled at `start`). The loader walks chunks itself — k innermost, then n,

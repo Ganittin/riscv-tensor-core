@@ -2,6 +2,8 @@
 #
 #   make test          compile + run every testbench, nonzero exit if any fail
 #   make test-<name>   run one testbench (e.g. make test-fsm)
+#   make fuzz          cocotb + numpy fuzzing (tb/fuzz/), 1M vectors per FP unit
+#                      e.g. make fuzz FUZZ_ARGS="-n 10M --dut fp32_add"
 #   make clean
 #
 # A testbench passes only if vvp exits cleanly, the log contains a pass line
@@ -12,6 +14,7 @@ IVERILOG ?= iverilog
 VVP      ?= vvp
 IVFLAGS  := -g2012 -I tb
 BUILD    := build
+PYTHON   ?= python
 
 CORE := ecc_secded.v fletcher32.v fp16_mul.v acc_round.v mac_cell.v \
         mac_array16.v scratchpad.v fsm.v tensor_core.v
@@ -53,7 +56,7 @@ TESTS := fp16_mul fp32_add acc_round mac_cell mac_array mac16 scratchpad fsm \
          multi_tile
 TEST_TARGETS := $(addprefix test-,$(TESTS))
 
-.PHONY: test clean $(TEST_TARGETS)
+.PHONY: test fuzz clean $(TEST_TARGETS)
 
 # -k: run every testbench even after a failure, still exit nonzero
 test:
@@ -76,6 +79,10 @@ $(TEST_TARGETS): test-%:
 	else \
 	    echo "FAIL  $*"; tail -n 30 sim.log; exit 1; \
 	fi
+
+# separate from `test`: takes minutes, and needs cocotb + numpy
+fuzz:
+	$(PYTHON) tb/fuzz/run_fuzz.py $(FUZZ_ARGS)
 
 clean:
 	rm -rf $(BUILD)
