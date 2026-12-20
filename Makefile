@@ -4,6 +4,7 @@
 #   make test-<name>   run one testbench (e.g. make test-fsm)
 #   make fuzz          cocotb + numpy fuzzing (tb/fuzz/), 1M vectors per FP unit
 #                      e.g. make fuzz FUZZ_ARGS="-n 10M --dut fp32_add"
+#   make formal        SymbiYosys proofs (formal/)
 #   make clean
 #
 # A testbench passes only if vvp exits cleanly, the log contains a pass line
@@ -56,7 +57,7 @@ TESTS := fp16_mul fp32_add acc_round mac_cell mac_array mac16 scratchpad fsm \
          multi_tile
 TEST_TARGETS := $(addprefix test-,$(TESTS))
 
-.PHONY: test fuzz clean $(TEST_TARGETS)
+.PHONY: test fuzz formal clean $(TEST_TARGETS)
 
 # -k: run every testbench even after a failure, still exit nonzero
 test:
@@ -83,6 +84,10 @@ $(TEST_TARGETS): test-%:
 # separate from `test`: takes minutes, and needs cocotb + numpy
 fuzz:
 	$(PYTHON) tb/fuzz/run_fuzz.py $(FUZZ_ARGS)
+
+# needs yowasp-yosys + z3-solver (formal/requirements.txt)
+formal:
+	$(PYTHON) formal/run_formal.py
 
 clean:
 	rm -rf $(BUILD)

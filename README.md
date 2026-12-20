@@ -75,6 +75,20 @@ make fuzz FUZZ_ARGS="--seed 7"                  # repeat a run
 
 On Windows, use a Python from python.org (`make fuzz PYTHON=path/to/python.exe`): the Microsoft Store build can't be loaded by the simulator.
 
+### Formal proofs (SymbiYosys)
+
+`formal/` proves properties for every possible input instead of testing some of them. So far, `ecc_secded.v`:
+
+- **`ecc_decode_word`**: for all 65536 data words, no flips decodes cleanly, any single flip of the 22 bits is corrected and reported, and any two flips are reported as uncorrectable. Valid codewords come from a hand-written parity table, not from the decoder's own loops.
+- **`ecc_decode_row`**: for any bus contents, a row is exactly 16 of those proven words on their own slices, with the row flags the OR of the lanes'.
+
+Three or more flips are outside what SECDED guarantees: a cover trace shows three flips being "corrected" into wrong data, which is what the Fletcher-32 check behind it is for.
+
+```bash
+pip install -r formal/requirements.txt
+make formal
+```
+
 ## RVV Software (C + RISC-V Vector Intrinsics)
 
 |file|what it is|

@@ -1,0 +1,25 @@
+# make formal   (or: sby -f formal/ecc_secded.sby word)
+[tasks]
+word       word check
+word_cover word cover
+row        row  check
+row_cover  row  cover
+
+[options]
+check: mode bmc
+cover: mode cover
+depth 1
+
+[engines]
+smtbmc --stbv z3
+
+[script]
+read -formal ecc_secded.v
+read -formal ecc_secded_fv.sv
+word: prep -flatten -top ecc_word_fv
+row:  prep -flatten -top ecc_row_fv
+opt -full
+
+[files]
+rtl/ecc_secded.v
+formal/ecc_secded_fv.sv

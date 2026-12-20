@@ -1,0 +1,2 @@
+yowasp-yosys
+z3-solver
