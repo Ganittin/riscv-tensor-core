@@ -367,4 +367,9 @@ module tensor_fsm #(
             endcase
         end
     end
+
+`ifdef FORMAL
+    // formal proof only, never simulated or synthesized: see formal/fsm_props.vh
+    `include "fsm_props.vh"
+`endif
 endmodule

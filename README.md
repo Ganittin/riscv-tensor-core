@@ -77,16 +77,29 @@ On Windows, use a Python from python.org (`make fuzz PYTHON=path/to/python.exe`)
 
 ### Formal proofs (SymbiYosys)
 
-`formal/` proves properties for every possible input instead of testing some of them. So far, `ecc_secded.v`:
+`formal/` proves properties for every possible input instead of testing some of them.
+
+`ecc_secded.v`:
 
 - **`ecc_decode_word`**: for all 65536 data words, no flips decodes cleanly, any single flip of the 22 bits is corrected and reported, and any two flips are reported as uncorrectable. Valid codewords come from a hand-written parity table, not from the decoder's own loops.
 - **`ecc_decode_row`**: for any bus contents, a row is exactly 16 of those proven words on their own slices, with the row flags the OR of the lanes'.
 
 Three or more flips are outside what SECDED guarantees: a cover trace shows three flips being "corrected" into wrong data, which is what the Fletcher-32 check behind it is for.
 
+`fsm.v`, on every clock cycle forever, for any inputs (start at any time, any job shape, any strip bad or corrected, reset at any moment), at K=4 and at the real K=16:
+
+- **requests**: one `dma_req` per chunk, in k-then-n-then-m order, matching the job sampled at `start`
+- **writes**: K rows in order right after each `dma_req`, all into one bank
+- **banks**: a write never lands in a bank holding a chunk that hasn't finished accumulating
+- **accumulates**: exactly K per chunk, back to back, reading rows 0..K-1 of the right bank; `clear` only before a C tile's first chunk
+- **results**: one `done` per C tile, in order, with the right `tile_m`/`tile_n`, masks and `dropped_terms`
+- **no deadlock**: every wait is bounded
+
+A small reference model runs beside the FSM and every output is checked against it. The properties live in `formal/fsm_props.vh`, pulled into `fsm.v` only under `` `ifdef FORMAL `` (so they can see internal state; simulation and synthesis never see them). Planting either of the two real FSM bugs from this project's history (completion on `ld_cnt==K`, masks updating at `consume`) makes a proof fail from reset within 17 cycles. The proof also shows a finished chunk never has to wait for compute: the loader is always 2 cycles behind, which is the chunk-throughput gap below.
+
 ```bash
 pip install -r formal/requirements.txt
-make formal
+make formal                                       # about 30 s
 ```
 
 ## RVV Software (C + RISC-V Vector Intrinsics)

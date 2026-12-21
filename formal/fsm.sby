@@ -1,0 +1,38 @@
+# make formal   (or: sby -f formal/fsm.sby)
+#   prove   every rule, every cycle, forever (k-induction), at K=4
+#   prove16 the same at the real size, K=16
+#   cover   the interesting cases are reachable
+#   bmc     rules A-F only, searched from reset; used to check that a planted
+#           bug breaks a rule about the ports, not just a helper fact
+# K=4 with 2-bit tile counts keeps the state space small; prove16 checks K=16.
+[tasks]
+prove   p4
+prove16 p16
+cover   p4
+bmc     p4
+
+[options]
+prove:   mode prove
+prove:   depth 8
+prove16: mode prove
+prove16: depth 8
+cover:   mode cover
+cover:   depth 50
+bmc:     mode bmc
+bmc:     depth 36
+multiclock off
+
+[engines]
+smtbmc yices
+
+[script]
+~bmc: read -formal -D FORMAL fsm.v
+bmc:  read -formal -D FORMAL -D FSM_NO_HELPERS fsm.v
+p4:   chparam -set K 4 -set TILE_W 2 tensor_fsm
+p16:  chparam -set K 16 -set TILE_W 3 tensor_fsm
+prep -flatten -top tensor_fsm
+async2sync
+
+[files]
+rtl/fsm.v
+formal/fsm_props.vh

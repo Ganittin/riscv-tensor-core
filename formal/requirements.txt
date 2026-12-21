@@ -1,2 +1,3 @@
 yowasp-yosys
 z3-solver
+yices-solver

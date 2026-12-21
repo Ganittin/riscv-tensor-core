@@ -18,11 +18,12 @@ ROOT = HERE.parent
 
 def main():
     prefix = Path(sys.prefix)
-    # pip puts z3 in <venv>/bin even on Windows, where scripts go to Scripts/
+    # pip puts z3 in <venv>/bin even on Windows, where scripts (yices) go to Scripts/
     os.environ["PATH"] = os.pathsep.join(
         [str(prefix / "Scripts"), str(prefix / "bin"), os.environ["PATH"]])
     try:
         import yowasp_yosys  # noqa: F401
+        import yices_solver  # noqa: F401
         import z3  # noqa: F401
     except ImportError as e:
         sys.exit(f"{e}\nInstall with: {sys.executable} -m pip install -r formal/requirements.txt")
