@@ -1,0 +1,32 @@
+# make formal   (or: sby -f formal/mac_cell.sby)
+#   prove   the carry-save mac_cell matches formal/mac_cell_ref.v, for every
+#           input, every cycle, forever (k-induction)
+#   cover   the interesting cases are reachable
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 2
+cover: mode cover
+cover: depth 6
+multiclock off
+
+[engines]
+smtbmc yices
+
+[script]
+read -formal -D FORMAL fp16_mul.v acc_round.v mac_cell_ref.v mac_cell.v
+prep -flatten -top mac_cell
+async2sync
+# both cells contain the same multiplier and shifter: merge them, so the solver
+# only has to reason about the part that differs
+opt -full
+
+[files]
+rtl/fp16_mul.v
+rtl/acc_round.v
+rtl/mac_cell.v
+formal/mac_cell_ref.v
+formal/mac_cell_props.vh

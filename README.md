@@ -32,7 +32,7 @@ RVV assembly (vfmacc.vf)
 |`fp16_mul.v`|combinational fp16 × fp16 → fp32 multiplier, full IEEE 754 half-precision (zero/subnormal/inf/NaN) — exact, no rounding needed (an 11×11-bit significand product always fits fp32's 23-bit mantissa)|
 |`fp32_add.v`|combinational fp32 + fp32 → fp32 adder, round-to-nearest-even, full subnormal support both directions, full specials — no longer in the MAC datapath (see `mac_cell.v`), kept as a verified standalone unit|
 |`acc_round.v`|signed wide fixed-point (LSB 2^-48) → fp32, round-to-nearest-even — the MAC's single rounding step; no overflow or subnormal branch needed, since neither can occur for fp16 dot products|
-|`mac_cell.v`|single MAC atom — `fp16_mul` (exact) aligned into an 80-bit fixed-point frame, summed exactly in a 93-bit accumulator, rounded to fp32 once by `acc_round`; inf/NaN tracked in a side register with the old per-step fp32 priority rules; async reset, sync clear, en gate|
+|`mac_cell.v`|single MAC atom — `fp16_mul` (exact) aligned into an 80-bit fixed-point frame, summed exactly in a 93-bit carry-save accumulator (a sum word and a carry word, so no carry chain in the loop), rounded to fp32 once by `acc_round`; inf/NaN tracked in a side register with the old per-step fp32 priority rules; async reset, sync clear, en gate|
 |`mac_array.v`|parameterized ROWS×COLS array of mac_cell (default 4×4) — smaller stepping stone to `mac_array16.v`|
 |`mac_array16.v`|16×16 array of mac_cell — 256 parallel MACs, generate/genvar stencil|
 |`mac_array16_expanded.v`|fully elaborated version — 2075 lines, 8192 flip-flops, 256 multiplier trees (generated artifact, gitignored — not checked in)|
@@ -95,11 +95,13 @@ Three or more flips are outside what SECDED guarantees: a cover trace shows thre
 - **results**: one `done` per C tile, in order, with the right `tile_m`/`tile_n`, masks and `dropped_terms`
 - **no deadlock**: every wait is bounded
 
-A small reference model runs beside the FSM and every output is checked against it. The properties live in `formal/fsm_props.vh`, pulled into `fsm.v` only under `` `ifdef FORMAL `` (so they can see internal state; simulation and synthesis never see them). Planting either of the two real FSM bugs from this project's history (completion on `ld_cnt==K`, masks updating at `consume`) makes a proof fail from reset within 17 cycles. The proof also shows a finished chunk never has to wait for compute: the loader is always 2 cycles behind, which is the chunk-throughput gap below.
+`mac_cell.v`: the carry-save cell has the same total, inf/NaN state and `acc` output as the single-register version it replaced (kept as `formal/mac_cell_ref.v`), on every cycle forever, for any `a`, `b`, `clear` and `en`. The solver can't match two different 93-bit adder structures by itself, so `formal/mac_cell_props.vh` gives it the reason one bit at a time: at every bit position, both versions have the same number of carries coming in. This shows the rewrite changed nothing; that the arithmetic itself is right is what the testbench and fuzzer check.
+
+For `fsm.v`, a small reference model runs beside the FSM and every output is checked against it. The properties live in `formal/fsm_props.vh`, pulled into `fsm.v` only under `` `ifdef FORMAL `` (so they can see internal state; simulation and synthesis never see them). Planting either of the two real FSM bugs from this project's history (completion on `ld_cnt==K`, masks updating at `consume`) makes a proof fail from reset within 17 cycles. The proof also shows a finished chunk never has to wait for compute: the loader is always 2 cycles behind, which is the chunk-throughput gap below.
 
 ```bash
 pip install -r formal/requirements.txt
-make formal                                       # about 30 s
+make formal                                       # about a minute
 ```
 
 ## RVV Software (C + RISC-V Vector Intrinsics)
@@ -313,10 +315,21 @@ unchanged (the old cell passes the new inf/NaN tests too). All integration
 tests unchanged, same cycle counts. Still single-cycle: 18.2 → 25.8 MHz on
 ECP5, and the critical path is no longer the loop — it's multiply→align
 (~30 MHz alone) and the drain-time rounding (~26 MHz alone), both
-feed-forward. Next: carry-save accumulator (step 2), then pipeline the
-multiply/align and rounding (step 3). Costs 93 + 33 accumulator flops per
+feed-forward. Costs 93 + 33 accumulator flops per
 cell instead of 32, and a rounder per cell — a candidate for sharing across
 cells, since it's only needed once per tile.
+* ~~**Carry-save accumulator**~~ — done (step 2 of 3): `acc_w <= acc_w + addend`
+still rippled a carry through 93 bits every cycle. `mac_cell.v` now keeps the
+total as two registers, `acc_s + acc_c`, and a 3:2 compressor (one full adder
+per bit) folds each product in, so the loop is one full adder deep at any
+width. The one real 93-bit add sits after the loop, in front of `acc_round`.
+Negating a product is `~x + 1`, and the `+1` goes in the carry word's empty
+bit 0, which removes a second 93-bit carry chain. Same results, same cycle
+counts; proven equal to the old cell for every input (`make formal`). On
+ECP5, one cell, three place-and-route seeds each with the same tools:
+26.5–27.4 → 34.8–36.0 MHz, 93 more flops, slightly fewer LUTs (1981 → 1948).
+Next: pipeline multiply/align and the final add/rounding (step 3), which are
+now all that's left in the way and all feed-forward.
 * ~~**Fletcher-32 timing**~~ — done: the original `% 65535` loop unrolled
 into 32 chained 32-bit dividers per instance (118 LUT6 levels; a single
 instance was too big to place and route). Since 2^16 ≡ 1 (mod 65535), a

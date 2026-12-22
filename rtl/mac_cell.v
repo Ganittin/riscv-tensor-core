@@ -12,13 +12,24 @@
 // integer multiple of 2^-48 (smallest subnormal squared) and below 2^32, so
 // it fits exactly in an 80-bit fixed-point number (32 integer + 48 fraction
 // bits). Summing those is plain integer addition — no alignment between
-// terms, no normalization, no rounding, and no error at all. The loop is now
-// just acc_w <= acc_w + addend, which later steps can turn into carry-save
-// (no carry propagation in the loop) and pipeline freely around.
+// terms, no normalization, no rounding, and no error at all.
 //
-//   fp16_mul (exact) → align into the 80-bit frame → acc_w += ±addend
-//                                                     ↓ (combinational)
-//                                           acc_round → acc (fp32, RNE)
+// The sum is kept in CARRY-SAVE form: two registers, acc_s and acc_c, whose
+// sum is the total. A normal add has to finish its carries, and here a carry
+// can ripple through all 93 bits before the next add may start. Carry-save
+// doesn't finish them. Each bit adds its own three inputs (sum, carry, new
+// addend) and writes down a sum bit and a carry bit for its neighbor to use
+// NEXT cycle, so the loop is one full adder deep at any width. The one real
+// 93-bit add, acc_s + acc_c, moves out of the loop, onto the way out, where
+// a later step can pipeline it.
+//
+//   fp16_mul (exact) → align into the 80-bit frame → 3:2 → {acc_s, acc_c} ─┐
+//                                                     ↑────────────────────┤
+//                          acc (fp32, RNE) ← acc_round ← acc_s + acc_c ←───┘
+//
+// The split between the two isn't unique (5 is 5+0 or 1+4), so acc_s and
+// acc_c mean nothing alone; only their sum mod 2^WIDE does. formal/mac_cell.sby
+// proves that the sum, and acc, always match the single-register version.
 //
 // Width: 80 frame bits + GUARD headroom bits + sign. GUARD=12 holds 4096
 // terms without overflow — exactly the most a tile can accumulate
@@ -73,11 +84,21 @@ module mac_cell #(
     wire [7:0]          t       = p_exp - 8'd79;
     wire [FRAME+23:0]   shifted = {{FRAME{1'b0}}, 1'b1, p_frac} << t;
     wire [FRAME-1:0]    p_mag   = (p_spec || p_zero) ? {FRAME{1'b0}} : shifted[FRAME+22:23];
-    wire signed [WIDE-1:0] addend = p_sign ? -$signed({{(WIDE-FRAME){1'b0}}, p_mag})
-                                           :  $signed({{(WIDE-FRAME){1'b0}}, p_mag});
+    // Negative products: -x = ~x + 1. Only the ~x is done here; the +1 is
+    // p_sign, which drops into the carry word's empty bit 0 below. (-0 works
+    // out too: ~0 + 1 = 0 mod 2^WIDE.)
+    wire [WIDE-1:0] addend = {{(WIDE-FRAME){1'b0}}, p_mag} ^ {WIDE{p_sign}};
+
+    // ── 3:2 compressor: one full adder per bit, no carry chain ────────────────
+    //   acc_s + acc_c + addend + p_sign  ==  next_s + next_c   (mod 2^WIDE)
+    // A carry out of bit i is worth 2^(i+1), hence the shift left by one. The
+    // carry out of the top bit is dropped, as in any two's-complement add.
+    reg  [WIDE-1:0] acc_s, acc_c;
+    wire [WIDE-1:0] next_s = acc_s ^ acc_c ^ addend;
+    wire [WIDE-1:0] maj    = (acc_s & acc_c) | (acc_s & addend) | (acc_c & addend);
+    wire [WIDE-1:0] next_c = {maj[WIDE-2:0], p_sign};
 
     // ── accumulator + inf/NaN side state ──────────────────────────────────────
-    reg signed [WIDE-1:0] acc_w;
     reg                   spec;       // acc is inf or NaN; value in spec_val
     reg        [31:0]     spec_val;
     wire acc_nan = spec && (spec_val[22:0] != 0);
@@ -85,11 +106,12 @@ module mac_cell #(
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            acc_w <= 0; spec <= 1'b0; spec_val <= 32'd0;
+            acc_s <= 0; acc_c <= 0; spec <= 1'b0; spec_val <= 32'd0;
         end else if (clear) begin
-            acc_w <= 0; spec <= 1'b0; spec_val <= 32'd0;   // +0.0
+            acc_s <= 0; acc_c <= 0; spec <= 1'b0; spec_val <= 32'd0;   // +0.0
         end else if (en) begin
-            acc_w <= acc_w + addend;
+            acc_s <= next_s;
+            acc_c <= next_c;
             // same priority fp32_add.v applied to (acc, product) every step
             if (acc_nan)
                 ;                                            // NaN sticks
@@ -103,10 +125,16 @@ module mac_cell #(
         end
     end
 
-    // ── single rounding step ──────────────────────────────────────────────────
+    // ── finish the carries, then the single rounding step ─────────────────────
+    wire signed [WIDE-1:0] acc_w = acc_s + acc_c;
     wire [31:0] rounded;
     acc_round #(.W(WIDE), .FRAC(FRAC)) u_round (.acc(acc_w), .result(rounded));
 
     assign acc = spec ? spec_val : rounded;
+
+`ifdef FORMAL
+    // formal proof only, never simulated or synthesized: see formal/mac_cell_props.vh
+    `include "mac_cell_props.vh"
+`endif
 
 endmodule
